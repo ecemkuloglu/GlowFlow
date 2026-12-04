@@ -1,0 +1,27 @@
+{
+  "id": 3,
+  "title": "Ruj",
+  "width": 6,
+  "height": 8,
+  "palette": ["#FF7EB6", "#B07CFF", "#F2C9A0", "#E8364F", "#9EE6FF", "#F5C542", "#6EE7B7", "#6B3A5B"],
+  "rows": [
+    ". . 3 3 . .",
+    ". 3 3 3 3 .",
+    ". 3 3 3 3 .",
+    ". 5 5 5 5 .",
+    ". 7 7 7 7 .",
+    ". 7 7 7 7 .",
+    ". 7 7 7 7 .",
+    ". 7 7 7 7 ."
+  ],
+  "bottles": [
+    { "color": 7, "shots": 8, "glitter": false, "column": 0 },
+    { "color": 3, "shots": 10, "glitter": false, "column": 1 },
+    { "color": 7, "shots": 8, "glitter": false, "column": 2 },
+    { "color": 5, "shots": 4, "glitter": false, "column": 0 }
+  ],
+  "queueColumns": 3,
+  "conveyorCapacity": 5,
+  "dockSlots": 5,
+  "hard": false
+}

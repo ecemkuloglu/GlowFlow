@@ -1,0 +1,36 @@
+{
+  "id": 10,
+  "title": "Glow Portre",
+  "width": 10,
+  "height": 10,
+  "palette": ["#FF7EB6", "#B07CFF", "#F2C9A0", "#E8364F", "#9EE6FF", "#F5C542", "#6EE7B7", "#6B3A5B"],
+  "rows": [
+    ". . 7 7 7 7 7 7 . .",
+    ". 7 7 7 7 7 7 7 7 .",
+    "7 7 2 2 2 2 2 2 7 7",
+    "7 2 46 2 2 2 2 46 2 7",
+    "7 2 2 2 2 2 2 2 2 7",
+    "7 2 2 2 3 3 2 2 2 7",
+    ". 7 2 2 3 3 2 2 7 .",
+    ". . 7 2 2 2 2 7 . .",
+    ". . . 51 1 1 51 . . .",
+    ". . 1 1 1 1 1 1 . ."
+  ],
+  "bottles": [
+    { "color": 2, "shots": 10, "glitter": false, "column": 0 },
+    { "color": 7, "shots": 12, "glitter": false, "column": 1 },
+    { "color": 1, "shots": 10, "glitter": false, "column": 2 },
+    { "color": 7, "shots": 12, "glitter": false, "column": 3 },
+    { "color": 4, "shots": 2, "glitter": false, "column": 0 },
+    { "color": 2, "shots": 12, "glitter": false, "column": 1 },
+    { "color": 3, "shots": 4, "glitter": false, "column": 2 },
+    { "color": 2, "shots": 12, "glitter": true, "column": 3 },
+    { "color": 6, "shots": 2, "glitter": false, "column": 0 },
+    { "color": 5, "shots": 2, "glitter": false, "column": 1 },
+    { "color": 7, "shots": 4, "glitter": false, "column": 2 }
+  ],
+  "queueColumns": 4,
+  "conveyorCapacity": 5,
+  "dockSlots": 3,
+  "hard": true
+}

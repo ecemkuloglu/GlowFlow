@@ -1,0 +1,33 @@
+{
+  "id": 9,
+  "title": "Dudak",
+  "width": 11,
+  "height": 7,
+  "palette": ["#FF7EB6", "#B07CFF", "#F2C9A0", "#E8364F", "#9EE6FF", "#F5C542", "#6EE7B7", "#6B3A5B"],
+  "rows": [
+    ". . . 32 32 . 32 32 . . .",
+    ". . 32 432 32 32 32 432 32 . .",
+    ". 32 32 32 32 32 32 32 32 32 .",
+    "72 72 72 72 72 72 72 72 72 72 72",
+    ". 32 32 32 432 432 432 32 32 32 .",
+    ". . 32 32 32 32 32 32 32 . .",
+    ". . . . 32 32 32 . . . ."
+  ],
+  "bottles": [
+    { "color": 2, "shots": 10, "glitter": false, "column": 0 },
+    { "color": 2, "shots": 10, "glitter": false, "column": 1 },
+    { "color": 4, "shots": 5, "glitter": false, "column": 2 },
+    { "color": 3, "shots": 9, "glitter": false, "column": 0 },
+    { "color": 2, "shots": 10, "glitter": false, "column": 1 },
+    { "color": 3, "shots": 10, "glitter": false, "column": 2 },
+    { "color": 2, "shots": 10, "glitter": false, "column": 0 },
+    { "color": 3, "shots": 10, "glitter": true, "column": 1 },
+    { "color": 3, "shots": 10, "glitter": false, "column": 2 },
+    { "color": 2, "shots": 10, "glitter": false, "column": 0 },
+    { "color": 7, "shots": 11, "glitter": false, "column": 1 }
+  ],
+  "queueColumns": 3,
+  "conveyorCapacity": 5,
+  "dockSlots": 4,
+  "hard": false
+}

@@ -1,0 +1,36 @@
+{
+  "id": 11,
+  "title": "Taze Manikür",
+  "width": 8,
+  "height": 7,
+  "palette": ["#FF7EB6", "#B07CFF", "#F2C9A0", "#E8364F", "#9EE6FF", "#F5C542", "#6EE7B7", "#6B3A5B"],
+  "rows": [
+    "0 0 . 1 1 . 3 3",
+    "0 0 . 1 1 . 3 3",
+    "0 0 . 1 1 . 3 3",
+    "0 0 . 1 1 . 3 3",
+    "0 0 . 1 1 . 3 3",
+    "5 5 5 5 5 5 5 5",
+    "5 5 5 5 5 5 5 5"
+  ],
+  "drying": [
+    "2 . . . . . . 2",
+    ". . . . . . . .",
+    ". . . 3 3 . . .",
+    ". . . . . . . .",
+    ". . . . . . . .",
+    "4 . . . . . . 4",
+    ". . . . . . . ."
+  ],
+  "bottles": [
+    { "color": 3, "shots": 10, "glitter": false, "column": 0 },
+    { "color": 5, "shots": 8, "glitter": false, "column": 1 },
+    { "color": 5, "shots": 8, "glitter": false, "column": 2 },
+    { "color": 1, "shots": 10, "glitter": false, "column": 0 },
+    { "color": 0, "shots": 10, "glitter": false, "column": 1 }
+  ],
+  "queueColumns": 3,
+  "conveyorCapacity": 5,
+  "dockSlots": 4,
+  "hard": false
+}

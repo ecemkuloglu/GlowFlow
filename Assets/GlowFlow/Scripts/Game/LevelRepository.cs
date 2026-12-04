@@ -1,0 +1,82 @@
+using System.Collections.Generic;
+using System.Linq;
+using GlowFlow.Core;
+using UnityEngine;
+
+namespace GlowFlow.Game
+{
+    /// <summary>Resources/Levels altındaki level_XXX.json dosyalarını yükler.</summary>
+    public static class LevelRepository
+    {
+        private static List<TextAsset> _assets;
+
+        private static List<TextAsset> Assets
+        {
+            get
+            {
+                if (_assets == null)
+                    _assets = Resources.LoadAll<TextAsset>("Levels").OrderBy(a => a.name).ToList();
+                return _assets;
+            }
+        }
+
+        public static int Count { get { return Assets.Count; } }
+
+        /// <summary>0 tabanlı indeks; level sayısını aşarsa başa döner (prototip için sonsuz döngü).</summary>
+        public static LevelData Load(int index)
+        {
+            if (Count == 0)
+            {
+                Debug.LogError("Resources/Levels içinde level bulunamadı.");
+                return null;
+            }
+            var asset = Assets[((index % Count) + Count) % Count];
+            return JsonUtility.FromJson<LevelData>(asset.text);
+        }
+    }
+
+    /// <summary>Oyuncu ilerlemesi (PlayerPrefs). Faz 1'de bulut kaydına taşınabilir.</summary>
+    public static class Progress
+    {
+        private const string LevelKey = "gf_level_index";
+        private const string StarsKey = "gf_stars";
+
+        public static int LevelIndex
+        {
+            get { return PlayerPrefs.GetInt(LevelKey, 0); }
+            set { PlayerPrefs.SetInt(LevelKey, value); PlayerPrefs.Save(); }
+        }
+
+        public static int Stars
+        {
+            get { return PlayerPrefs.GetInt(StarsKey, 0); }
+            set { PlayerPrefs.SetInt(StarsKey, value); PlayerPrefs.Save(); }
+        }
+
+        private static string BestKey(int levelId) { return "gf_best_" + levelId; }
+
+        /// <summary>Bu levelda şimdiye kadar alınan en iyi yıldız (0-3).</summary>
+        public static int BestStars(int levelId) { return PlayerPrefs.GetInt(BestKey(levelId), 0); }
+
+        /// <summary>
+        /// Yeni sonucu kaydeder. Toplam yıldıza sadece önceki en iyiden fazlası eklenir,
+        /// böylece aynı leveli tekrar oynayarak yıldız kasılamaz. Yeni rekor ise true döner.
+        /// </summary>
+        public static bool RecordStars(int levelId, int stars)
+        {
+            int best = BestStars(levelId);
+            if (stars <= best) return false;
+            PlayerPrefs.SetInt(BestKey(levelId), stars);
+            Stars = Stars + (stars - best); // Stars setter kaydeder
+            return true;
+        }
+
+        public static void ResetAll()
+        {
+            PlayerPrefs.DeleteKey(LevelKey);
+            PlayerPrefs.DeleteKey(StarsKey);
+            for (int id = 0; id <= 999; id++) PlayerPrefs.DeleteKey(BestKey(id));
+            PlayerPrefs.Save();
+        }
+    }
+}

@@ -1,0 +1,30 @@
+{
+  "id": 5,
+  "title": "Çiçek",
+  "width": 9,
+  "height": 9,
+  "palette": ["#FF7EB6", "#B07CFF", "#F2C9A0", "#E8364F", "#9EE6FF", "#F5C542", "#6EE7B7", "#6B3A5B"],
+  "rows": [
+    ". . 1 1 . 1 1 . .",
+    ". 1 1 1 1 1 1 1 .",
+    ". 1 1 1 5 1 1 1 .",
+    ". . 1 5 5 5 1 . .",
+    ". 1 1 1 5 1 1 1 .",
+    ". 1 1 1 1 1 1 1 .",
+    ". . 1 1 6 1 1 . .",
+    ". . . . 6 . . . .",
+    ". . . 6 6 6 . . ."
+  ],
+  "bottles": [
+    { "color": 1, "shots": 9, "glitter": false, "column": 0 },
+    { "color": 6, "shots": 5, "glitter": false, "column": 1 },
+    { "color": 1, "shots": 9, "glitter": false, "column": 2 },
+    { "color": 1, "shots": 9, "glitter": false, "column": 0 },
+    { "color": 5, "shots": 5, "glitter": false, "column": 1 },
+    { "color": 1, "shots": 9, "glitter": false, "column": 2 }
+  ],
+  "queueColumns": 3,
+  "conveyorCapacity": 5,
+  "dockSlots": 4,
+  "hard": false
+}

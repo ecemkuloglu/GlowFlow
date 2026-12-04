@@ -1,0 +1,30 @@
+{
+  "id": 8,
+  "title": "Ombre Saç",
+  "width": 8,
+  "height": 7,
+  "palette": ["#FF7EB6", "#B07CFF", "#F2C9A0", "#E8364F", "#9EE6FF", "#F5C542", "#6EE7B7", "#6B3A5B"],
+  "rows": [
+    "7 7 7 7 7 7 7 7",
+    "7 47 7 7 7 7 47 7",
+    "1 1 1 1 1 1 1 1",
+    "1 1 1 41 41 1 1 1",
+    "0 0 0 0 0 0 0 0",
+    "0 40 0 0 0 0 40 0",
+    "5 5 5 5 5 5 5 5"
+  ],
+  "bottles": [
+    { "color": 0, "shots": 10, "glitter": false, "column": 0 },
+    { "color": 1, "shots": 10, "glitter": false, "column": 1 },
+    { "color": 5, "shots": 8, "glitter": false, "column": 2 },
+    { "color": 7, "shots": 10, "glitter": true, "column": 0 },
+    { "color": 1, "shots": 6, "glitter": false, "column": 1 },
+    { "color": 0, "shots": 6, "glitter": false, "column": 2 },
+    { "color": 7, "shots": 6, "glitter": false, "column": 0 },
+    { "color": 4, "shots": 6, "glitter": false, "column": 1 }
+  ],
+  "queueColumns": 3,
+  "conveyorCapacity": 5,
+  "dockSlots": 4,
+  "hard": false
+}

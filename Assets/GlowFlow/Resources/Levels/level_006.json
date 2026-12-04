@@ -1,0 +1,28 @@
+{
+  "id": 6,
+  "title": "Parıltı",
+  "width": 9,
+  "height": 8,
+  "palette": ["#FF7EB6", "#B07CFF", "#F2C9A0", "#E8364F", "#9EE6FF", "#F5C542", "#6EE7B7", "#6B3A5B"],
+  "rows": [
+    ". . . . 5 . . . .",
+    ". . . 5 5 5 . . .",
+    "5 5 5 5 5 5 5 5 5",
+    ". 5 5 5 5 5 5 5 .",
+    ". . 5 5 1 5 5 . .",
+    ". 5 5 5 1 5 5 5 .",
+    ". 5 5 . . . 5 5 .",
+    "5 . . . . . . . 5"
+  ],
+  "bottles": [
+    { "color": 5, "shots": 10, "glitter": false, "column": 0 },
+    { "color": 5, "shots": 10, "glitter": false, "column": 1 },
+    { "color": 1, "shots": 2, "glitter": false, "column": 2 },
+    { "color": 5, "shots": 10, "glitter": true, "column": 0 },
+    { "color": 5, "shots": 6, "glitter": true, "column": 1 }
+  ],
+  "queueColumns": 3,
+  "conveyorCapacity": 5,
+  "dockSlots": 4,
+  "hard": false
+}
