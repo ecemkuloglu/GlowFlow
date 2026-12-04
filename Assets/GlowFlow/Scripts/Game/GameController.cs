@@ -40,13 +40,10 @@ namespace GlowFlow.Game
         private const int HintsPerLevel = 3;
         private int _hintsUsed;
         private BottleView _hintedView;
-        private string _toast;
-        private float _toastUntil;
-
-        // Level seçme ekranı
-        private bool _showLevels;
-        private Vector2 _levelScroll;
         private bool _newBest;
+        private Hud _hud;
+        private int _initialLayers;
+        private int _starPops;
         private const float ComboWindow = 0.45f;
 
         private void Start()
@@ -54,6 +51,7 @@ namespace GlowFlow.Game
             Application.targetFrameRate = 60;
             _sfx = gameObject.AddComponent<Sfx>();
             SetupCamera();
+            SetupHud();
             LoadLevel(Progress.LevelIndex);
         }
 
@@ -85,8 +83,8 @@ namespace GlowFlow.Game
             _newBest = false;
             _hintsUsed = 0;
             _hintedView = null;
-            _toast = null;
-            _showLevels = false;
+            _starPops = 0;
+            if (_hud != null) _hud.ResetForNewLevel();
 
             _levelIndex = index;
             var level = LevelRepository.Load(index);
@@ -94,6 +92,7 @@ namespace GlowFlow.Game
 
             _sim = new GameSimulation(level);
             _par = StarRating.Par(level); // çözücü ayrı bir simülasyonda oynar, bu levelı etkilemez
+            _initialLayers = _sim.Board.RemainingLayers;
             _sim.OnShot += HandleShot;
             _sim.OnBottleFinished += b => { BottleView v; if (_bottleViews.TryGetValue(b.Id, out v)) v.Kill(); };
             _sim.OnGameEnded += HandleGameEnded;
@@ -159,13 +158,33 @@ namespace GlowFlow.Game
             }
         }
 
+        /// <summary>
+        /// Oyun alanını ekranın HUD'a ayrılmamış ortadaki bölgesine sığdırır
+        /// (üstte Hud.TopReserve, altta Hud.BottomReserve kadar yer boş kalır).
+        /// </summary>
         private void FitCamera()
         {
             var b = _layout.WorldBounds();
-            _cam.transform.position = new Vector3(b.center.x, b.center.y, -10);
-            float byHeight = b.extents.y;
+            float usable = 1f - Hud.TopReserve - Hud.BottomReserve;
+            float byHeight = b.extents.y / usable;
             float byWidth = b.extents.x / Mathf.Max(0.1f, _cam.aspect);
-            _cam.orthographicSize = Mathf.Max(byHeight, byWidth);
+            float size = Mathf.Max(byHeight, byWidth);
+            _cam.orthographicSize = size;
+            // Kullanılabilir bölgenin merkezi ekran merkezinden ne kadar aşağıda?
+            float centerFrac = Hud.BottomReserve + usable / 2f; // alttan oran
+            float offset = (centerFrac - 0.5f) * 2f * size;
+            _cam.transform.position = new Vector3(b.center.x, b.center.y - offset, -10);
+        }
+
+        private float _lastAspect;
+
+        private void OnRectChanged()
+        {
+            if (_layout != null && !Mathf.Approximately(_cam.aspect, _lastAspect))
+            {
+                _lastAspect = _cam.aspect;
+                FitCamera();
+            }
         }
 
         // ---------------------------------------------------------------- Döngü
@@ -173,7 +192,8 @@ namespace GlowFlow.Game
         private void Update()
         {
             if (_sim == null) return;
-            if (_showLevels) return; // level seçme ekranı açıkken oyun durur
+            OnRectChanged(); // ekran döner / pencere boyutu değişirse kamerayı yeniden sığdır
+            if (_hud != null && _hud.IsPaused) return; // menü/level ekranı açıkken oyun durur
             HandleInput();
 
             if (_sim.Result == GameResult.Playing)
@@ -270,6 +290,7 @@ namespace GlowFlow.Game
             Vector2 screen;
             if (!PointerDownThisFrame(out screen)) return;
             if (_sim.Result != GameResult.Playing) return;
+            if (_hud != null && _hud.IsPointerOverUI(screen)) return; // dokunuş bir düğmeye gitti
 
             var world = _cam.ScreenToWorldPoint(new Vector3(screen.x, screen.y, 10f));
             var hit = Physics2D.OverlapPoint(world);
@@ -332,68 +353,6 @@ namespace GlowFlow.Game
 #endif
         }
 
-        // ---------------------------------------------------------------- HUD (gri kutu, OnGUI)
-
-        private GUIStyle _title, _small, _button, _buttonActive, _panelTitle, _panelSub;
-
-        private void OnGUI()
-        {
-            if (_sim == null) return;
-            EnsureStyles();
-            float s = Screen.height / 1080f;
-            float pad = 20 * s;
-
-            GUI.Label(new Rect(pad, pad, Screen.width - 2 * pad, 60 * s),
-                "Level " + (_levelIndex + 1) + " · " + _sim.Level.title + (_sim.Level.hard ? "  (ZOR)" : ""), _title);
-            GUI.Label(new Rect(pad, pad + 60 * s, Screen.width - 2 * pad, 40 * s),
-                "★ " + Progress.Stars + "    Kalan piksel: " + _sim.Board.RemainingLayers +
-                "    Bekleme: " + (_sim.Dock.Count - _sim.FreeDockSlots) + "/" + _sim.Dock.Count, _small);
-            GUI.Label(new Rect(pad, pad + 100 * s, Screen.width - 2 * pad, 40 * s),
-                "Hamle: " + _sim.MovesUsed + "   (★★★ ≤ " + StarRating.ThreeStarMoves(_par) +
-                ", ★★ ≤ " + StarRating.TwoStarMoves(_par) + ")" + BestLabel(), _small);
-
-            float bw = 180 * s, bh = 64 * s, gap = 10 * s;
-            if (GUI.Button(new Rect(Screen.width - bw - pad, pad, bw, bh), "Tekrar", _button)) LoadLevel(_levelIndex);
-            if (GUI.Button(new Rect(Screen.width - bw - pad, pad + bh + gap, bw, bh), _fast ? "Hız: 2x" : "Hız: 1x", _button))
-                _fast = !_fast;
-            if (GUI.Button(new Rect(Screen.width - bw - pad, pad + 2 * (bh + gap), bw, bh), Sfx.Muted ? "Ses: kapalı" : "Ses: açık", _button))
-                Sfx.Muted = !Sfx.Muted;
-            if (GUI.Button(new Rect(Screen.width - bw - pad, pad + 3 * (bh + gap), bw, bh), "Leveller", _button))
-                _showLevels = !_showLevels;
-
-            // İpucu düğmesi: ekranın altında, ortada (başparmak erişimi).
-            if (_sim.Result == GameResult.Playing && !_showLevels)
-            {
-                int left = HintsPerLevel - _hintsUsed;
-                GUI.enabled = left > 0;
-                var hr = new Rect(Screen.width / 2f - 150 * s, Screen.height - 110 * s, 300 * s, 80 * s);
-                if (GUI.Button(hr, "İpucu (" + left + ")", _button)) ShowHint();
-                GUI.enabled = true;
-            }
-            if (_toast != null && Time.time < _toastUntil)
-                GUI.Label(new Rect(pad, Screen.height - 180 * s, Screen.width - 2 * pad, 50 * s), _toast, _panelSub);
-
-            if (_showLevels) { LevelSelectPanel(s); return; }
-
-            if (_sim.Result == GameResult.Won)
-            {
-                string sub = StarString(_earnedStars) + (_newBest ? "   Yeni rekor!" : "") + "\n" +
-                    _sim.MovesUsed + " hamle" + (_sim.ContinuesUsed > 0 ? " · devam kullanıldı" : "") +
-                    (_hintsUsed > 0 && _sim.ContinuesUsed == 0 ? " · ipucu kullanıldı" : "");
-                ResultPanel("Harika! ✨", sub, "Sonraki", () => LoadLevel(_levelIndex + 1));
-            }
-            else if (_sim.Result == GameResult.Lost)
-            {
-                ResultPanel("Bekleme alanı doldu", "Şişeleri farklı sırayla dene.", "Tekrar", () => LoadLevel(_levelIndex));
-                if (_sim.CanContinue && _sim.ContinuesUsed == 0)
-                {
-                    // Rewarded reklam simülasyonu: +1 slot ile kaldığın yerden devam (Faz 2'de gerçek reklam SDK'sı bağlanacak).
-                    var r = new Rect(Screen.width / 2f - 220 * s, Screen.height / 2f + 150 * s, 440 * s, 70 * s);
-                    if (GUI.Button(r, "▶ Reklam izle: +1 slot ile devam", _button)) ContinueWithExtraSlot();
-                }
-            }
-        }
-
         // ---------------------------------------------------------------- İpucu
 
         private void ShowHint()
@@ -406,15 +365,15 @@ namespace GlowFlow.Game
             {
                 _hintedView = v;
                 v.SetHint(true);
-                if (!_sim.CanLaunch()) Toast("Giriş boşalınca parlayan şişeyi gönder");
+                _hud.Toast(_sim.CanLaunch() ? "Parlayan şişeye dokun" : "Giriş boşalınca parlayan şişeyi gönder");
             }
             else if (h.Kind == HintAdvisor.Kind.Wait)
             {
-                Toast("Biraz bekle: konveyördeki şişeler yolu açıyor");
+                _hud.Toast("Biraz bekle: konveyördeki şişeler yolu açıyor");
             }
             else
             {
-                Toast("Şu an önerilecek hamle yok");
+                _hud.Toast("Şu an önerilecek hamle yok");
                 return; // hak harcanmasın
             }
             _hintsUsed++;
@@ -427,57 +386,63 @@ namespace GlowFlow.Game
             _hintedView = null;
         }
 
-        private void Toast(string text)
+        // ---------------------------------------------------------------- HUD
+
+        private void SetupHud()
         {
-            _toast = text;
-            _toastUntil = Time.time + 2.5f;
-        }
-
-        // ---------------------------------------------------------------- Level seçme
-
-        private void LevelSelectPanel(float s)
-        {
-            var r = new Rect(Screen.width * 0.06f, Screen.height * 0.1f, Screen.width * 0.88f, Screen.height * 0.8f);
-            GUI.Box(r, GUIContent.none);
-            GUI.Box(r, GUIContent.none); // iki kat: varsayılan skin'de daha opak bir arka plan
-            GUI.Label(new Rect(r.x, r.y + 15 * s, r.width, 60 * s), "Leveller   ★ " + Progress.Stars, _panelTitle);
-
-            int count = LevelRepository.Count;
-            int unlocked = Mathf.Min(Progress.MaxUnlocked, count - 1);
-            const int cols = 4;
-            float inner = r.width - 40 * s;
-            float cell = inner / cols, bh = 120 * s;
-            int rows = (count + cols - 1) / cols;
-            var view = new Rect(r.x + 20 * s, r.y + 90 * s, inner, r.height - 200 * s);
-            var content = new Rect(0, 0, inner - 20 * s, rows * (bh + 12 * s));
-            _levelScroll = GUI.BeginScrollView(view, _levelScroll, content);
-            for (int i = 0; i < count; i++)
+            _hud = new GameObject("Hud").AddComponent<Hud>();
+            _hud.transform.SetParent(transform, false);
+            _hud.Restart += () => LoadLevel(_levelIndex);
+            _hud.Next += () => LoadLevel(_levelIndex + 1);
+            _hud.Continue += ContinueWithExtraSlot;
+            _hud.Hint += ShowHint;
+            _hud.ToggleSpeed += () => _fast = !_fast;
+            _hud.ToggleSound += () => Sfx.Muted = !Sfx.Muted;
+            _hud.StarPopped += () => { _sfx.Pop(_starPops++ * 3); };
+            _hud.PickLevel += LoadLevel;
+            _hud.LevelCount = () => LevelRepository.Count;
+            _hud.MaxUnlocked = () => Progress.MaxUnlocked;
+            _hud.BestStarsAt = i =>
             {
-                var b = new Rect((i % cols) * cell + 6 * s, (i / cols) * (bh + 12 * s), cell - 12 * s, bh);
                 var header = LevelRepository.Header(i);
-                bool open = i <= unlocked;
-                string label = (i + 1) + "\n" + (open ? StarString(Progress.BestStars(header != null ? header.id : i + 1)) : "kilitli");
-                GUI.enabled = open;
-                if (GUI.Button(b, label, i == _levelIndex ? _buttonActive : _button)) LoadLevel(i);
-                GUI.enabled = true;
+                return Progress.BestStars(header != null ? header.id : i + 1);
+            };
+        }
+
+        private void LateUpdate()
+        {
+            if (_sim == null || _hud == null) return;
+            int initial = Mathf.Max(1, _initialLayers);
+            var s = new HudState
+            {
+                LevelNumber = _levelIndex + 1,
+                Title = _sim.Level.title,
+                Hard = _sim.Level.hard,
+                TotalStars = Progress.Stars,
+                Progress01 = 1f - _sim.Board.RemainingLayers / (float)initial,
+                Moves = _sim.MovesUsed,
+                HintsLeft = HintsPerLevel - _hintsUsed,
+                Fast = _fast,
+                Muted = Sfx.Muted,
+                Result = _sim.Result,
+                EarnedStars = _earnedStars,
+                NewBest = _newBest,
+                CanContinue = _sim.CanContinue && _sim.ContinuesUsed == 0,
+                CurrentIndex = _levelIndex,
+                ResultNote = _sim.MovesUsed + " hamle" +
+                    (_sim.ContinuesUsed > 0 ? " · devam kullanıldı" : _hintsUsed > 0 ? " · ipucu kullanıldı" : ""),
+            };
+
+            // Canlı yıldız göstergesi: şu an bitse kaç yıldız, bir alta düşmeden kaç hamle kaldı.
+            int three = StarRating.ThreeStarMoves(_par), two = StarRating.TwoStarMoves(_par);
+            s.LiveStars = StarRating.For(_par, Mathf.Max(_sim.MovesUsed, 0), _sim.ContinuesUsed, _hintsUsed);
+            s.NextThreshold = -1;
+            if (_sim.ContinuesUsed == 0)
+            {
+                if (s.LiveStars == 3) s.NextThreshold = three;
+                else if (s.LiveStars == 2) s.NextThreshold = two;
             }
-            GUI.EndScrollView();
-
-            if (GUI.Button(new Rect(r.x + r.width / 2f - 130 * s, r.yMax - 100 * s, 260 * s, 80 * s), "Kapat", _button))
-                _showLevels = false;
-        }
-
-        private string BestLabel()
-        {
-            int best = Progress.BestStars(_sim.Level.id);
-            return best > 0 ? "   En iyi: " + StarString(best) : "";
-        }
-
-        private static string StarString(int stars)
-        {
-            var sb = new System.Text.StringBuilder();
-            for (int i = 0; i < 3; i++) sb.Append(i < stars ? "★" : "☆");
-            return sb.ToString();
+            _hud.Bind(s);
         }
 
         private void ContinueWithExtraSlot()
@@ -488,32 +453,6 @@ namespace GlowFlow.Game
             _layout = new Layout(_sim.Level.width, _sim.Level.height, _sim.Dock.Count, _sim.Columns.Count);
             RebuildDockSlots();
             FitCamera();
-        }
-
-        private void ResultPanel(string title, string subtitle, string buttonText, System.Action onClick)
-        {
-            float s = Screen.height / 1080f;
-            var r = new Rect(Screen.width / 2f - 300 * s, Screen.height / 2f - 150 * s, 600 * s, 280 * s);
-            GUI.Box(r, GUIContent.none);
-            GUI.Label(new Rect(r.x, r.y + 20 * s, r.width, 70 * s), title, _panelTitle);
-            GUI.Label(new Rect(r.x, r.y + 85 * s, r.width, 80 * s), subtitle, _panelSub);
-            if (GUI.Button(new Rect(r.x + r.width / 2f - 130 * s, r.y + 170 * s, 260 * s, 80 * s), buttonText, _button)) onClick();
-        }
-
-        private void EnsureStyles()
-        {
-            float s = Screen.height / 1080f;
-            int big = Mathf.RoundToInt(44 * s), mid = Mathf.RoundToInt(30 * s);
-            if (_title != null && _title.fontSize == big) return;
-            _title = new GUIStyle(GUI.skin.label) { fontSize = big, fontStyle = FontStyle.Bold };
-            _title.normal.textColor = Color.white;
-            _small = new GUIStyle(GUI.skin.label) { fontSize = mid, alignment = TextAnchor.UpperLeft };
-            _small.normal.textColor = new Color(1, 1, 1, 0.8f);
-            _button = new GUIStyle(GUI.skin.button) { fontSize = mid };
-            _buttonActive = new GUIStyle(_button) { fontStyle = FontStyle.Bold };
-            _buttonActive.normal.textColor = new Color(1f, 0.85f, 0.3f);
-            _panelTitle = new GUIStyle(_title) { alignment = TextAnchor.MiddleCenter };
-            _panelSub = new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter };
         }
     }
 }

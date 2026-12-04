@@ -53,7 +53,7 @@ namespace GlowFlow.Game
             b.Encapsulate(QueueToWorld(QueueColumns - 1, 0) + new Vector3(1, 0, 0));
             b.Encapsulate(DockSlotToWorld(0, DockSlots + 2) + Vector3.left);
             b.Encapsulate(DockSlotToWorld(DockSlots + 1, DockSlots + 2) + Vector3.right);
-            b.Expand(new Vector3(0.6f, 2.2f, 0f)); // HUD için üstte pay
+            b.Expand(new Vector3(0.6f, 0.6f, 0f)); // kenar payı (HUD alanını kamera ayırır, bkz. GameController.FitCamera)
             return b;
         }
     }

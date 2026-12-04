@@ -23,9 +23,9 @@ Input System paketi kuruluysa onu, değilse eski Input'u otomatik kullanır.
 - **Kuruma hücreleri** (üstünde parlak örtü ve sayı olan hücreler): oje henüz ıslak. Sayı, hücrenin kaç **hamle** (şişe fırlatma) sonra kuruyacağıdır. Islak hücre vurulamaz ve arkasındaki hücreleri de kapatır; her fırlatmada sayı 1 azalır.
 - **Yıldızlar:** kazanınca hamle sayısına göre 1-3 ★ alırsın. Hedef (par), otomatik çözücünün hamle sayısıdır (en az şişe sayısı kadar). 3 ★ için par + %15, 2 ★ için par + %50 hamle. Her levelın en iyi skoru saklanır; toplam yıldıza sadece rekoru geçen kısım eklenir.
 - **Reklamla devam:** kaybedince bir kez, kaldığın yerden +1 bekleme slotuyla devam edebilirsin (tahta ve kuyruk korunur). Devam edilen level en fazla 1 ★ verir.
-- **İpucu** (altta, level başına 3 hak): önerilen şişenin etrafında beyaz bir halka atar. İpucu her olası hamleyi oyunun bir kopyasında dener ve sonrasını otomatik çözücüyle oynatıp en iyisini seçer; gerekirse "bekle" der. İpucu kullanılan level en fazla 2 ★ verir.
-- **Leveller** düğmesi: tüm levelları, en iyi yıldızları ve kilitli olanları gösterir; açıkken oyun durur.
-- Sağ üstte **Hız 1x/2x** ve **Ses açık/kapalı** düğmeleri var.
+- **Arayüz:** üstte level adı, toplam yıldız ve menü (≡); altında tasarımın ne kadarının temizlendiğini gösteren çubuk ve "şu an bitse kaç yıldız" göstergesi (kaç hamle hakkın kaldığıyla). Altta hız (1x/2x) ve ipucu düğmeleri. Menüden devam/leveller/baştan başla/ses/hız.
+- **İpucu** (sağ altta, level başına 3 hak): önerilen şişenin etrafında beyaz bir halka atar. İpucu her olası hamleyi oyunun bir kopyasında dener ve sonrasını otomatik çözücüyle oynatıp en iyisini seçer; gerekirse "bekle" der. İpucu kullanılan level en fazla 2 ★ verir.
+- **Leveller** (menüden): tüm levelları, en iyi yıldızları ve kilitli olanları gösterir. Menü ya da level ekranı açıkken oyun durur.
 
 ## Klasör yapısı
 
@@ -44,6 +44,8 @@ Assets/GlowFlow/
     BoardView.cs / BottleView.cs / Layout.cs / GrayboxArt.cs / LevelRepository.cs
     Fx.cs              Atış ışını, isabet parçacıkları, kuruma halkası, konfeti
     Sfx.cs             Kodla üretilen ses efektleri (dosya gerekmez), kombo sesi
+    Hud.cs             Oyun arayüzü (UI Toolkit, tamamen kodla): üst bar, durum kartı, alt bar, modallar
+    UiKit.cs           Arayüz renkleri, stil yardımcıları, basılabilir düğme, vektör ikonlar (Painter2D)
   Editor/
     GlowFlowMenu.cs     Sahne oluşturma, ilerleme sıfırlama
     PngToLevelWindow.cs PNG → Level aracı
@@ -99,6 +101,7 @@ Zorluk eğrisi henüz kaba bir taslak; oynadıkça `Opt` değerleri (atış, slo
 - ~~Kuruma hücreleri~~ ✅
 - ~~Yıldız puanlama, ses, temel efektler, hız düğmesi~~ ✅
 - ~~İpucu booster'ı, level seçme ekranı~~ ✅
+- ~~OnGUI yerine gerçek arayüz~~ ✅ (UI Toolkit; ek paket gerekmez)
 - Salon meta ekranı: yıldız → müşteri makeover adımları.
-- Gerçek sanat (sprite atlas), gerçek ses dosyaları, haptik, TextMeshPro ile UI.
+- Gerçek sanat (sprite atlas), gerçek ses dosyaları, haptik, marka fontu (şu an Unity'nin yerleşik fontu).
 - Analitik: level başlangıç/bitiş/kayıp eventleri.
