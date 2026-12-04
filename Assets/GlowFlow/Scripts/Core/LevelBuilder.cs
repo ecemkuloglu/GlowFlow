@@ -111,7 +111,12 @@ namespace GlowFlow.Core
 
         public static Report Solve(LevelData level, int maxSteps = 20000)
         {
-            var sim = new GameSimulation(level);
+            return Solve(new GameSimulation(level), maxSteps);
+        }
+
+        /// <summary>Verilen durumdan devam ederek oynar (sim değişir). Moves toplam hamledir (öncekiler dahil).</summary>
+        public static Report Solve(GameSimulation sim, int maxSteps = 20000)
+        {
             var r = new Report();
             while (sim.Result == GameResult.Playing && r.Steps < maxSteps)
             {
@@ -135,7 +140,7 @@ namespace GlowFlow.Core
             return false;
         }
 
-        private static void TryBestLaunch(GameSimulation sim)
+        public static void TryBestLaunch(GameSimulation sim)
         {
             if (!sim.CanLaunch()) return;
             var exposed = ExposedTargetsByColor(sim);

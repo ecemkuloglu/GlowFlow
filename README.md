@@ -23,6 +23,8 @@ Input System paketi kuruluysa onu, değilse eski Input'u otomatik kullanır.
 - **Kuruma hücreleri** (üstünde parlak örtü ve sayı olan hücreler): oje henüz ıslak. Sayı, hücrenin kaç **hamle** (şişe fırlatma) sonra kuruyacağıdır. Islak hücre vurulamaz ve arkasındaki hücreleri de kapatır; her fırlatmada sayı 1 azalır.
 - **Yıldızlar:** kazanınca hamle sayısına göre 1-3 ★ alırsın. Hedef (par), otomatik çözücünün hamle sayısıdır (en az şişe sayısı kadar). 3 ★ için par + %15, 2 ★ için par + %50 hamle. Her levelın en iyi skoru saklanır; toplam yıldıza sadece rekoru geçen kısım eklenir.
 - **Reklamla devam:** kaybedince bir kez, kaldığın yerden +1 bekleme slotuyla devam edebilirsin (tahta ve kuyruk korunur). Devam edilen level en fazla 1 ★ verir.
+- **İpucu** (altta, level başına 3 hak): önerilen şişenin etrafında beyaz bir halka atar. İpucu her olası hamleyi oyunun bir kopyasında dener ve sonrasını otomatik çözücüyle oynatıp en iyisini seçer; gerekirse "bekle" der. İpucu kullanılan level en fazla 2 ★ verir.
+- **Leveller** düğmesi: tüm levelları, en iyi yıldızları ve kilitli olanları gösterir; açıkken oyun durur.
 - Sağ üstte **Hız 1x/2x** ve **Ses açık/kapalı** düğmeleri var.
 
 ## Klasör yapısı
@@ -33,9 +35,10 @@ Assets/GlowFlow/
     LevelData.cs       Level formatı + hücre kodlaması
     Board.cs           Katmanlı piksel ızgarası
     ConveyorPath.cs    Izgaranın etrafındaki konveyör yolu
-    GameSimulation.cs  Kurallar: fırlatma, adım, atış, dock, kazan/kaybet
+    GameSimulation.cs  Kurallar: fırlatma, adım, atış, dock, kazan/kaybet; hamle kaydı + Replay()
     LevelBuilder.cs    Tasarımdan şişe üretimi + GreedySolver (çözülebilirlik kontrolü)
     StarRating.cs      Yıldız hesabı (çözücüye göre par)
+    HintAdvisor.cs     İpucu: hamleleri oyunun kopyasında deneyip en iyisini seçer
   Scripts/Game/      Unity görsel katmanı (gri kutu)
     GameController.cs  Sahneyi kodla kurar, girdi, HUD, booster
     BoardView.cs / BottleView.cs / Layout.cs / GrayboxArt.cs / LevelRepository.cs
@@ -44,7 +47,7 @@ Assets/GlowFlow/
   Editor/
     GlowFlowMenu.cs     Sahne oluşturma, ilerleme sıfırlama
     PngToLevelWindow.cs PNG → Level aracı
-  Resources/Levels/  level_001.json … level_011.json
+  Resources/Levels/  level_001.json … level_015.json
   Tests/EditMode/    NUnit testleri (Window ▸ General ▸ Test Runner)
 Tools/GenerateLevels.cs  başlangıç levellarını üreten geliştirici aracı
 ```
@@ -83,6 +86,10 @@ Araç şişeleri üretir, otomatik çözücüyle kazanılabilir olduğunu doğru
 | 9 | Dudak | 11x7 | 11 | |
 | 10 | Glow Portre | 10x10 | 11 | ZOR, 3 bekleme slotu |
 | 11 | Taze Manikür | 8x7 | 5 | Kuruma hücreleri tanıtımı |
+| 12 | Islak Parlatıcı | 7x9 | 7 | Katman + kuruma |
+| 13 | Yıldız Tırnak | 9x9 | 8 | Glitter + kuruma, baz kat |
+| 14 | Kedi Göz | 10x7 | 14 | Hepsi bir arada, dock 4'te 3'e kadar doluyor |
+| 15 | Gala Gecesi | 10x10 | 11 | ZOR, 3 bekleme slotu, 5 hamle ıslak merkez |
 
 Zorluk eğrisi henüz kaba bir taslak; oynadıkça `Opt` değerleri (atış, slot, sütun) ayarlanmalı.
 
@@ -91,6 +98,7 @@ Zorluk eğrisi henüz kaba bir taslak; oynadıkça `Opt` değerleri (atış, slo
 - ~~Gerçek "reklamla devam"~~ ✅ (gerçek reklam SDK'sı hâlâ bağlanmadı)
 - ~~Kuruma hücreleri~~ ✅
 - ~~Yıldız puanlama, ses, temel efektler, hız düğmesi~~ ✅
+- ~~İpucu booster'ı, level seçme ekranı~~ ✅
 - Salon meta ekranı: yıldız → müşteri makeover adımları.
 - Gerçek sanat (sprite atlas), gerçek ses dosyaları, haptik, TextMeshPro ile UI.
 - Analitik: level başlangıç/bitiş/kayıp eventleri.

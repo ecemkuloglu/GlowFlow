@@ -22,6 +22,17 @@ namespace GlowFlow.Game
 
         public static int Count { get { return Assets.Count; } }
 
+        private static LevelData[] _headers;
+
+        /// <summary>Level seçme ekranı için id/başlık bilgisi (bir kez okunur, önbelleğe alınır).</summary>
+        public static LevelData Header(int index)
+        {
+            if (_headers == null) _headers = new LevelData[Count];
+            if (index < 0 || index >= Count) return null;
+            if (_headers[index] == null) _headers[index] = Load(index);
+            return _headers[index];
+        }
+
         /// <summary>0 tabanlı indeks; level sayısını aşarsa başa döner (prototip için sonsuz döngü).</summary>
         public static LevelData Load(int index)
         {
@@ -40,6 +51,19 @@ namespace GlowFlow.Game
     {
         private const string LevelKey = "gf_level_index";
         private const string StarsKey = "gf_stars";
+        private const string UnlockedKey = "gf_unlocked";
+
+        /// <summary>Açılmış en yüksek level indeksi (level seçme ekranı). Eski kayıtlarda LevelIndex'ten türetilir.</summary>
+        public static int MaxUnlocked
+        {
+            get { return Mathf.Max(PlayerPrefs.GetInt(UnlockedKey, 0), LevelIndex); }
+            set
+            {
+                if (value <= MaxUnlocked) return;
+                PlayerPrefs.SetInt(UnlockedKey, value);
+                PlayerPrefs.Save();
+            }
+        }
 
         public static int LevelIndex
         {
@@ -75,6 +99,7 @@ namespace GlowFlow.Game
         {
             PlayerPrefs.DeleteKey(LevelKey);
             PlayerPrefs.DeleteKey(StarsKey);
+            PlayerPrefs.DeleteKey(UnlockedKey);
             for (int id = 0; id <= 999; id++) PlayerPrefs.DeleteKey(BestKey(id));
             PlayerPrefs.Save();
         }

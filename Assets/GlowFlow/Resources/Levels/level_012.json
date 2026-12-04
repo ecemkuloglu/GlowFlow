@@ -1,0 +1,42 @@
+{
+  "id": 12,
+  "title": "Islak Parlatıcı",
+  "width": 7,
+  "height": 9,
+  "palette": ["#FF7EB6", "#B07CFF", "#F2C9A0", "#E8364F", "#9EE6FF", "#F5C542", "#6EE7B7", "#6B3A5B"],
+  "rows": [
+    ". . 7 7 7 . .",
+    ". . 7 7 7 . .",
+    ". . . 5 . . .",
+    ". 0 0 0 0 0 .",
+    "0 40 0 0 0 0 0",
+    "0 40 0 0 0 0 0",
+    "0 40 0 0 0 0 0",
+    "0 0 0 0 0 0 0",
+    ". 0 0 0 0 0 ."
+  ],
+  "drying": [
+    ". . . . . . .",
+    ". . . . . . .",
+    ". . . . . . .",
+    ". . . . . . .",
+    ". 3 . . . . .",
+    ". . . . . . .",
+    ". . . . 2 . .",
+    ". . . . . . .",
+    ". . . . . . ."
+  ],
+  "bottles": [
+    { "color": 0, "shots": 9, "glitter": false, "column": 0 },
+    { "color": 0, "shots": 9, "glitter": false, "column": 1 },
+    { "color": 4, "shots": 3, "glitter": false, "column": 2 },
+    { "color": 7, "shots": 6, "glitter": false, "column": 0 },
+    { "color": 0, "shots": 11, "glitter": false, "column": 1 },
+    { "color": 5, "shots": 1, "glitter": false, "column": 2 },
+    { "color": 0, "shots": 9, "glitter": false, "column": 0 }
+  ],
+  "queueColumns": 3,
+  "conveyorCapacity": 5,
+  "dockSlots": 4,
+  "hard": false
+}

@@ -1,0 +1,43 @@
+{
+  "id": 13,
+  "title": "Yıldız Tırnak",
+  "width": 9,
+  "height": 9,
+  "palette": ["#FF7EB6", "#B07CFF", "#F2C9A0", "#E8364F", "#9EE6FF", "#F5C542", "#6EE7B7", "#6B3A5B"],
+  "rows": [
+    ". . . . 51 . . . .",
+    ". . . . 51 . . . .",
+    ". . . 51 51 51 . . .",
+    "51 51 51 51 51 51 51 51 51",
+    ". 51 51 51 51 51 51 51 .",
+    ". . 51 51 51 51 51 . .",
+    ". . 51 51 . 51 51 . .",
+    ". 51 51 . . . 51 51 .",
+    "51 51 . . . . . 51 51"
+  ],
+  "drying": [
+    ". . . . . . . . .",
+    ". . . . . . . . .",
+    ". . . . 3 . . . .",
+    ". . . . . . . . .",
+    ". . . . 4 . . . .",
+    ". . . . . . . . .",
+    ". . . . . . . . .",
+    ". . . . . . . . .",
+    ". . . . . . . . ."
+  ],
+  "bottles": [
+    { "color": 5, "shots": 10, "glitter": true, "column": 0 },
+    { "color": 1, "shots": 10, "glitter": false, "column": 1 },
+    { "color": 5, "shots": 10, "glitter": true, "column": 2 },
+    { "color": 5, "shots": 8, "glitter": true, "column": 0 },
+    { "color": 1, "shots": 10, "glitter": true, "column": 1 },
+    { "color": 5, "shots": 10, "glitter": false, "column": 2 },
+    { "color": 1, "shots": 8, "glitter": false, "column": 0 },
+    { "color": 1, "shots": 10, "glitter": false, "column": 1 }
+  ],
+  "queueColumns": 3,
+  "conveyorCapacity": 5,
+  "dockSlots": 4,
+  "hard": false
+}

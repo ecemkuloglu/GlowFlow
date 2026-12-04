@@ -1,0 +1,48 @@
+{
+  "id": 15,
+  "title": "Gala Gecesi",
+  "width": 10,
+  "height": 10,
+  "palette": ["#FF7EB6", "#B07CFF", "#F2C9A0", "#E8364F", "#9EE6FF", "#F5C542", "#6EE7B7", "#6B3A5B"],
+  "rows": [
+    "40 0 0 0 0 0 0 0 0 40",
+    "0 3 3 3 3 3 3 3 3 0",
+    "0 3 5 5 5 5 5 5 3 0",
+    "0 3 5 1 1 1 1 5 3 0",
+    "0 3 5 1 6 6 1 5 3 0",
+    "0 3 5 1 6 6 1 5 3 0",
+    "0 3 5 1 1 1 1 5 3 0",
+    "0 3 5 5 5 5 5 5 3 0",
+    "0 3 3 3 3 3 3 3 3 0",
+    "40 0 0 0 0 0 0 0 0 40"
+  ],
+  "drying": [
+    ". . . . . . . . . .",
+    ". . . . . . . . . .",
+    ". . . . . . . . . .",
+    ". . . . . . . . . .",
+    ". . . . 5 5 . . . .",
+    ". . . . 5 5 . . . .",
+    ". . . . . . . . . .",
+    ". . . . . . . . . .",
+    ". . . . . . . . . .",
+    ". . . . . . . . . ."
+  ],
+  "bottles": [
+    { "color": 0, "shots": 12, "glitter": false, "column": 0 },
+    { "color": 3, "shots": 4, "glitter": false, "column": 1 },
+    { "color": 3, "shots": 12, "glitter": false, "column": 2 },
+    { "color": 5, "shots": 8, "glitter": true, "column": 3 },
+    { "color": 5, "shots": 12, "glitter": true, "column": 0 },
+    { "color": 4, "shots": 4, "glitter": false, "column": 1 },
+    { "color": 6, "shots": 4, "glitter": false, "column": 2 },
+    { "color": 0, "shots": 12, "glitter": false, "column": 3 },
+    { "color": 1, "shots": 12, "glitter": false, "column": 0 },
+    { "color": 0, "shots": 12, "glitter": false, "column": 1 },
+    { "color": 3, "shots": 12, "glitter": true, "column": 2 }
+  ],
+  "queueColumns": 4,
+  "conveyorCapacity": 5,
+  "dockSlots": 3,
+  "hard": true
+}

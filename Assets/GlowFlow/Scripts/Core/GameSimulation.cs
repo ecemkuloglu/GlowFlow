@@ -5,6 +5,17 @@ namespace GlowFlow.Core
 {
     public enum GameResult { Playing, Won, Lost }
 
+    public enum ActionKind { LaunchColumn, LaunchDock, Continue }
+
+    /// <summary>Oyuncunun bir hamlesi; hangi Step sayısında yapıldığıyla birlikte kaydedilir (yeniden oynatma için).</summary>
+    public struct GameAction
+    {
+        public int AtStep;
+        public ActionKind Kind;
+        public int Index;
+        public GameAction(int atStep, ActionKind kind, int index) { AtStep = atStep; Kind = kind; Index = index; }
+    }
+
     /// <summary>
     /// Oyunun saf (Unity'siz) kuralları. Görsel katman sadece bu sınıfı çağırır ve olaylarını dinler.
     ///
@@ -33,6 +44,13 @@ namespace GlowFlow.Core
         public int MovesUsed { get; private set; }
         /// <summary>Kayıptan sonra kaç kez devam edildi (yıldız hesabı için).</summary>
         public int ContinuesUsed { get; private set; }
+        /// <summary>Şimdiye kadar çağrılan Step() sayısı (oyun bitince artmaz).</summary>
+        public int StepsTaken { get; private set; }
+        /// <summary>
+        /// Oyuncu hamlelerinin kaydı. Simülasyon deterministik olduğundan aynı level + aynı kayıt
+        /// her zaman aynı duruma götürür: ipucu bunu kullanarak hamleleri "deneme tahtasında" dener.
+        /// </summary>
+        public readonly List<GameAction> History = new List<GameAction>();
 
         /// <summary>Kaybettiren şişe: turunu bitirdi ama dock'ta yer bulamadı.</summary>
         private Bottle _stranded;
@@ -87,6 +105,7 @@ namespace GlowFlow.Core
             var b = FrontOfColumn(column);
             if (b == null || !CanLaunch()) return false;
             Columns[column].RemoveAt(0);
+            History.Add(new GameAction(StepsTaken, ActionKind.LaunchColumn, column));
             Launch(b);
             return true;
         }
@@ -96,6 +115,7 @@ namespace GlowFlow.Core
             if (slot < 0 || slot >= Dock.Count || Dock[slot] == null || !CanLaunch()) return false;
             var b = Dock[slot];
             Dock[slot] = null;
+            History.Add(new GameAction(StepsTaken, ActionKind.LaunchDock, slot));
             Launch(b);
             return true;
         }
@@ -119,6 +139,7 @@ namespace GlowFlow.Core
         public void Step()
         {
             if (Result != GameResult.Playing) return;
+            StepsTaken++;
 
             // Kopya üzerinde dön: Finish/Dock listeyi değiştirir.
             var moving = Conveyor.ToArray();
@@ -230,6 +251,7 @@ namespace GlowFlow.Core
         public bool Continue()
         {
             if (!CanContinue) return false;
+            History.Add(new GameAction(StepsTaken, ActionKind.Continue, 0));
             AddDockSlot();
             Result = GameResult.Playing;
             var b = _stranded;
@@ -238,6 +260,32 @@ namespace GlowFlow.Core
             ContinuesUsed++;
             if (OnContinued != null) OnContinued();
             return true;
+        }
+
+        /// <summary>
+        /// Bu oyunun birebir kopyasını üretir: aynı leveli baştan kurar ve kaydı yeniden oynatır.
+        /// Kopyada yapılanlar asıl oyunu etkilemez (olay dinleyicileri de kopyalanmaz).
+        /// </summary>
+        public GameSimulation Replay()
+        {
+            var copy = new GameSimulation(Level);
+            int i = 0;
+            while (true)
+            {
+                while (i < History.Count && History[i].AtStep == copy.StepsTaken)
+                {
+                    var a = History[i++];
+                    if (a.Kind == ActionKind.LaunchColumn) copy.TryLaunchFromColumn(a.Index);
+                    else if (a.Kind == ActionKind.LaunchDock) copy.TryLaunchFromDock(a.Index);
+                    else copy.Continue();
+                }
+                if (copy.StepsTaken >= StepsTaken) break;
+                copy.Step();
+                if (copy.Result == GameResult.Won) break;
+                // Kayıp anında StepsTaken artmaz ama kayıttaki Continue aynı Step sayısındadır: döngü devam eder.
+                if (copy.Result == GameResult.Lost && (i >= History.Count || History[i].AtStep != copy.StepsTaken)) break;
+            }
+            return copy;
         }
 
         public int FreeDockSlots

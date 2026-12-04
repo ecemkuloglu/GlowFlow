@@ -254,6 +254,9 @@ namespace GlowFlow.Tests
             Assert.AreEqual(1, StarRating.For(10, 16, 0));
             Assert.AreEqual(1, StarRating.For(10, 10, 1));
             Assert.AreEqual(3, StarRating.For(3, 4, 0));
+            Assert.AreEqual(2, StarRating.For(10, 10, 0, hintsUsed: 1), "ipucu en fazla 2 yıldız");
+            Assert.AreEqual(2, StarRating.For(10, 15, 0, hintsUsed: 2));
+            Assert.AreEqual(1, StarRating.For(10, 10, 1, hintsUsed: 1));
         }
 
         [Test]
@@ -286,6 +289,116 @@ namespace GlowFlow.Tests
                 foreach (var b in level.bottles) shots += b.shots;
                 Assert.AreEqual(Board.FromLevel(level).RemainingLayers, shots, Path.GetFileName(f) + " atış sayısı");
                 Assert.IsTrue(GreedySolver.Solve(level).Won, Path.GetFileName(f) + " çözülemedi");
+            }
+        }
+
+        // ---------------------------------------------------------------- Yeniden oynatma ve ipucu
+
+        private static LevelData Shipped(int id)
+        {
+            var f = Path.Combine(Application.dataPath, string.Format("GlowFlow/Resources/Levels/level_{0:000}.json", id));
+            return JsonUtility.FromJson<LevelData>(File.ReadAllText(f));
+        }
+
+        private static string Snapshot(GameSimulation sim)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append(sim.Result).Append('|').Append(sim.StepsTaken).Append('|').Append(sim.MovesUsed).Append('|');
+            for (int y = 0; y < sim.Board.Height; y++)
+                for (int x = 0; x < sim.Board.Width; x++)
+                    sb.Append(sim.Board.TopColor(x, y)).Append(sim.Board.LayerCount(x, y)).Append(sim.Board.DryingTurns(x, y)).Append(',');
+            foreach (var b in sim.AllBottles) sb.Append(b.State).Append(b.Shots).Append(b.PathIndex).Append(b.StepsThisLap).Append(';');
+            foreach (var b in sim.Dock) sb.Append(b == null ? -1 : b.Id).Append(':');
+            return sb.ToString();
+        }
+
+        [Test]
+        public void Replay_ReproducesExactState_MidGame()
+        {
+            var sim = new GameSimulation(Shipped(11));
+            for (int i = 0; i < 60 && sim.Result == GameResult.Playing; i++)
+            {
+                GreedySolver.TryBestLaunch(sim);
+                sim.Step();
+            }
+            Assert.Greater(sim.History.Count, 0);
+            Assert.AreEqual(Snapshot(sim), Snapshot(sim.Replay()));
+        }
+
+        [Test]
+        public void Replay_IncludesContinue()
+        {
+            var sim = new GameSimulation(Level(new[] { "2" }, new[]
+            {
+                new BottleData { color = 0, shots = 1, column = 0 },
+                new BottleData { color = 1, shots = 1, column = 0 },
+                new BottleData { color = 2, shots = 1, column = 0 }
+            }, dock: 1));
+            sim.TryLaunchFromColumn(0); RunUntilDone(sim);
+            sim.TryLaunchFromColumn(0); RunUntilDone(sim);
+            Assert.IsTrue(sim.Continue());
+            var copy = sim.Replay();
+            Assert.AreEqual(Snapshot(sim), Snapshot(copy));
+            Assert.AreEqual(2, copy.Dock.Count);
+        }
+
+        [Test]
+        public void Replay_DoesNotAffectOriginal()
+        {
+            var sim = new GameSimulation(Shipped(2));
+            sim.TryLaunchFromColumn(0);
+            string before = Snapshot(sim);
+            var copy = sim.Replay();
+            GreedySolver.Solve(copy);
+            Assert.AreEqual(before, Snapshot(sim));
+        }
+
+        [Test]
+        public void Hint_PrefersBottleThatCanWin()
+        {
+            var sim = new GameSimulation(Level(new[] { "0" }, new[]
+            {
+                new BottleData { color = 1, shots = 1, column = 0 },
+                new BottleData { color = 0, shots = 1, column = 1 }
+            }, columns: 2));
+            var h = HintAdvisor.Suggest(sim);
+            Assert.AreEqual(HintAdvisor.Kind.LaunchColumn, h.Kind);
+            Assert.AreEqual(1, h.Index);
+            Assert.IsTrue(h.LeadsToWin);
+            Assert.AreSame(sim.AllBottles[1], h.Bottle);
+        }
+
+        [Test]
+        public void Hint_IsNone_WhenGameOver()
+        {
+            var sim = new GameSimulation(Level(new[] { "0" }, new[] { new BottleData { color = 0, shots = 1 } }));
+            sim.TryLaunchFromColumn(0);
+            Assert.AreEqual(GameResult.Won, sim.Result);
+            Assert.AreEqual(HintAdvisor.Kind.None, HintAdvisor.Suggest(sim).Kind);
+        }
+
+        [Test]
+        public void FollowingHints_WinsEveryShippedLevel()
+        {
+            var dir = Path.Combine(Application.dataPath, "GlowFlow/Resources/Levels");
+            foreach (var f in Directory.GetFiles(dir, "level_*.json"))
+            {
+                var sim = new GameSimulation(JsonUtility.FromJson<LevelData>(File.ReadAllText(f)));
+                for (int guard = 0; guard < 5000 && sim.Result == GameResult.Playing; guard++)
+                {
+                    bool anyLaunchable = false;
+                    for (int c = 0; c < sim.Columns.Count; c++) anyLaunchable |= sim.FrontOfColumn(c) != null;
+                    foreach (var d in sim.Dock) anyLaunchable |= d != null;
+                    if (sim.CanLaunch() && anyLaunchable)
+                    {
+                        var h = HintAdvisor.Suggest(sim);
+                        if (h.Kind == HintAdvisor.Kind.LaunchColumn) Assert.IsTrue(sim.TryLaunchFromColumn(h.Index));
+                        else if (h.Kind == HintAdvisor.Kind.LaunchDock) Assert.IsTrue(sim.TryLaunchFromDock(h.Index));
+                    }
+                    sim.Step();
+                }
+                Assert.AreEqual(GameResult.Won, sim.Result, Path.GetFileName(f) + " ipuçlarıyla kazanılamadı");
+                Assert.LessOrEqual(sim.MovesUsed, StarRating.Par(sim.Level), Path.GetFileName(f) + ": ipucu çözücüden kötü");
             }
         }
 }

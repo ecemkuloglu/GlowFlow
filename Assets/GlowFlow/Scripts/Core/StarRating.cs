@@ -10,7 +10,7 @@ namespace GlowFlow.Core
     ///   3 ★ : hamle ≤ par + %15 pay
     ///   2 ★ : hamle ≤ par + %50 pay
     ///   1 ★ : kazanmak yeterli
-    /// Reklamla devam edilen levelda en fazla 1 ★ verilir.
+    /// Reklamla devam edilen levelda en fazla 1 ★, ipucu kullanılan levelda en fazla 2 ★ verilir.
     /// </summary>
     public static class StarRating
     {
@@ -24,18 +24,18 @@ namespace GlowFlow.Core
         public static int ThreeStarMoves(int par) { return par + (int)Math.Ceiling(par * 0.15); }
         public static int TwoStarMoves(int par) { return par + (int)Math.Ceiling(par * 0.5); }
 
-        public static int For(int par, int movesUsed, int continuesUsed)
+        public static int For(int par, int movesUsed, int continuesUsed, int hintsUsed = 0)
         {
             if (continuesUsed > 0) return 1;
-            if (movesUsed <= ThreeStarMoves(par)) return 3;
+            if (movesUsed <= ThreeStarMoves(par)) return hintsUsed > 0 ? 2 : 3;
             if (movesUsed <= TwoStarMoves(par)) return 2;
             return 1;
         }
 
-        public static int For(GameSimulation sim, int par)
+        public static int For(GameSimulation sim, int par, int hintsUsed = 0)
         {
             if (sim.Result != GameResult.Won) return 0;
-            return For(par, sim.MovesUsed, sim.ContinuesUsed);
+            return For(par, sim.MovesUsed, sim.ContinuesUsed, hintsUsed);
         }
     }
 }

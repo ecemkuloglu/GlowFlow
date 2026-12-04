@@ -35,6 +35,17 @@ namespace GlowFlow.Game
         private float _lastHitTime = -10f;
         private int _earnedStars;
         private int _par;
+
+        // İpucu
+        private const int HintsPerLevel = 3;
+        private int _hintsUsed;
+        private BottleView _hintedView;
+        private string _toast;
+        private float _toastUntil;
+
+        // Level seçme ekranı
+        private bool _showLevels;
+        private Vector2 _levelScroll;
         private bool _newBest;
         private const float ComboWindow = 0.45f;
 
@@ -72,6 +83,10 @@ namespace GlowFlow.Game
             _combo = 0;
             _earnedStars = 0;
             _newBest = false;
+            _hintsUsed = 0;
+            _hintedView = null;
+            _toast = null;
+            _showLevels = false;
 
             _levelIndex = index;
             var level = LevelRepository.Load(index);
@@ -82,7 +97,7 @@ namespace GlowFlow.Game
             _sim.OnShot += HandleShot;
             _sim.OnBottleFinished += b => { BottleView v; if (_bottleViews.TryGetValue(b.Id, out v)) v.Kill(); };
             _sim.OnGameEnded += HandleGameEnded;
-            _sim.OnBottleLaunched += b => { _sfx.Launch(); if (_boardView != null) _boardView.RefreshAll(); };
+            _sim.OnBottleLaunched += b => { _sfx.Launch(); ClearHint(); if (_boardView != null) _boardView.RefreshAll(); };
             _sim.OnBottleDocked += (b, slot) => _sfx.Dock();
             _sim.OnCellDried += (x, y) =>
             {
@@ -158,6 +173,7 @@ namespace GlowFlow.Game
         private void Update()
         {
             if (_sim == null) return;
+            if (_showLevels) return; // level seçme ekranı açıkken oyun durur
             HandleInput();
 
             if (_sim.Result == GameResult.Playing)
@@ -233,9 +249,11 @@ namespace GlowFlow.Game
         {
             if (result == GameResult.Won)
             {
-                _earnedStars = StarRating.For(_sim, _par);
+                _earnedStars = StarRating.For(_sim, _par, _hintsUsed);
                 _newBest = Progress.RecordStars(_sim.Level.id, _earnedStars);
                 Progress.LevelIndex = _levelIndex + 1;
+                Progress.MaxUnlocked = _levelIndex + 1;
+                ClearHint();
                 _fx.Confetti(_layout.WorldBounds(), _palette);
                 _sfx.Win();
             }
@@ -316,7 +334,7 @@ namespace GlowFlow.Game
 
         // ---------------------------------------------------------------- HUD (gri kutu, OnGUI)
 
-        private GUIStyle _title, _small, _button, _panelTitle, _panelSub;
+        private GUIStyle _title, _small, _button, _buttonActive, _panelTitle, _panelSub;
 
         private void OnGUI()
         {
@@ -340,11 +358,28 @@ namespace GlowFlow.Game
                 _fast = !_fast;
             if (GUI.Button(new Rect(Screen.width - bw - pad, pad + 2 * (bh + gap), bw, bh), Sfx.Muted ? "Ses: kapalı" : "Ses: açık", _button))
                 Sfx.Muted = !Sfx.Muted;
+            if (GUI.Button(new Rect(Screen.width - bw - pad, pad + 3 * (bh + gap), bw, bh), "Leveller", _button))
+                _showLevels = !_showLevels;
+
+            // İpucu düğmesi: ekranın altında, ortada (başparmak erişimi).
+            if (_sim.Result == GameResult.Playing && !_showLevels)
+            {
+                int left = HintsPerLevel - _hintsUsed;
+                GUI.enabled = left > 0;
+                var hr = new Rect(Screen.width / 2f - 150 * s, Screen.height - 110 * s, 300 * s, 80 * s);
+                if (GUI.Button(hr, "İpucu (" + left + ")", _button)) ShowHint();
+                GUI.enabled = true;
+            }
+            if (_toast != null && Time.time < _toastUntil)
+                GUI.Label(new Rect(pad, Screen.height - 180 * s, Screen.width - 2 * pad, 50 * s), _toast, _panelSub);
+
+            if (_showLevels) { LevelSelectPanel(s); return; }
 
             if (_sim.Result == GameResult.Won)
             {
                 string sub = StarString(_earnedStars) + (_newBest ? "   Yeni rekor!" : "") + "\n" +
-                    _sim.MovesUsed + " hamle" + (_sim.ContinuesUsed > 0 ? " · devam kullanıldı" : "");
+                    _sim.MovesUsed + " hamle" + (_sim.ContinuesUsed > 0 ? " · devam kullanıldı" : "") +
+                    (_hintsUsed > 0 && _sim.ContinuesUsed == 0 ? " · ipucu kullanıldı" : "");
                 ResultPanel("Harika! ✨", sub, "Sonraki", () => LoadLevel(_levelIndex + 1));
             }
             else if (_sim.Result == GameResult.Lost)
@@ -357,6 +392,79 @@ namespace GlowFlow.Game
                     if (GUI.Button(r, "▶ Reklam izle: +1 slot ile devam", _button)) ContinueWithExtraSlot();
                 }
             }
+        }
+
+        // ---------------------------------------------------------------- İpucu
+
+        private void ShowHint()
+        {
+            if (_sim.Result != GameResult.Playing || _hintsUsed >= HintsPerLevel) return;
+            ClearHint();
+            var h = HintAdvisor.Suggest(_sim);
+            BottleView v;
+            if (h.Bottle != null && _bottleViews.TryGetValue(h.Bottle.Id, out v))
+            {
+                _hintedView = v;
+                v.SetHint(true);
+                if (!_sim.CanLaunch()) Toast("Giriş boşalınca parlayan şişeyi gönder");
+            }
+            else if (h.Kind == HintAdvisor.Kind.Wait)
+            {
+                Toast("Biraz bekle: konveyördeki şişeler yolu açıyor");
+            }
+            else
+            {
+                Toast("Şu an önerilecek hamle yok");
+                return; // hak harcanmasın
+            }
+            _hintsUsed++;
+            _sfx.Tap();
+        }
+
+        private void ClearHint()
+        {
+            if (_hintedView != null) _hintedView.SetHint(false);
+            _hintedView = null;
+        }
+
+        private void Toast(string text)
+        {
+            _toast = text;
+            _toastUntil = Time.time + 2.5f;
+        }
+
+        // ---------------------------------------------------------------- Level seçme
+
+        private void LevelSelectPanel(float s)
+        {
+            var r = new Rect(Screen.width * 0.06f, Screen.height * 0.1f, Screen.width * 0.88f, Screen.height * 0.8f);
+            GUI.Box(r, GUIContent.none);
+            GUI.Box(r, GUIContent.none); // iki kat: varsayılan skin'de daha opak bir arka plan
+            GUI.Label(new Rect(r.x, r.y + 15 * s, r.width, 60 * s), "Leveller   ★ " + Progress.Stars, _panelTitle);
+
+            int count = LevelRepository.Count;
+            int unlocked = Mathf.Min(Progress.MaxUnlocked, count - 1);
+            const int cols = 4;
+            float inner = r.width - 40 * s;
+            float cell = inner / cols, bh = 120 * s;
+            int rows = (count + cols - 1) / cols;
+            var view = new Rect(r.x + 20 * s, r.y + 90 * s, inner, r.height - 200 * s);
+            var content = new Rect(0, 0, inner - 20 * s, rows * (bh + 12 * s));
+            _levelScroll = GUI.BeginScrollView(view, _levelScroll, content);
+            for (int i = 0; i < count; i++)
+            {
+                var b = new Rect((i % cols) * cell + 6 * s, (i / cols) * (bh + 12 * s), cell - 12 * s, bh);
+                var header = LevelRepository.Header(i);
+                bool open = i <= unlocked;
+                string label = (i + 1) + "\n" + (open ? StarString(Progress.BestStars(header != null ? header.id : i + 1)) : "kilitli");
+                GUI.enabled = open;
+                if (GUI.Button(b, label, i == _levelIndex ? _buttonActive : _button)) LoadLevel(i);
+                GUI.enabled = true;
+            }
+            GUI.EndScrollView();
+
+            if (GUI.Button(new Rect(r.x + r.width / 2f - 130 * s, r.yMax - 100 * s, 260 * s, 80 * s), "Kapat", _button))
+                _showLevels = false;
         }
 
         private string BestLabel()
@@ -402,6 +510,8 @@ namespace GlowFlow.Game
             _small = new GUIStyle(GUI.skin.label) { fontSize = mid, alignment = TextAnchor.UpperLeft };
             _small.normal.textColor = new Color(1, 1, 1, 0.8f);
             _button = new GUIStyle(GUI.skin.button) { fontSize = mid };
+            _buttonActive = new GUIStyle(_button) { fontStyle = FontStyle.Bold };
+            _buttonActive.normal.textColor = new Color(1f, 0.85f, 0.3f);
             _panelTitle = new GUIStyle(_title) { alignment = TextAnchor.MiddleCenter };
             _panelSub = new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter };
         }
