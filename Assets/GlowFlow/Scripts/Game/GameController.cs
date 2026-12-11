@@ -44,12 +44,16 @@ namespace GlowFlow.Game
         private Hud _hud;
         private int _initialLayers;
         private int _starPops;
+        private Salon _salon;
+        private float _levelStartTime;
+        private readonly Dictionary<int, int> _attempts = new Dictionary<int, int>();
         private const float ComboWindow = 0.45f;
 
         private void Start()
         {
             Application.targetFrameRate = 60;
             _sfx = gameObject.AddComponent<Sfx>();
+            _salon = Progress.LoadSalon();
             SetupCamera();
             SetupHud();
             LoadLevel(Progress.LevelIndex);
@@ -93,11 +97,22 @@ namespace GlowFlow.Game
             _sim = new GameSimulation(level);
             _par = StarRating.Par(level); // çözücü ayrı bir simülasyonda oynar, bu levelı etkilemez
             _initialLayers = _sim.Board.RemainingLayers;
+            _levelStartTime = Time.time;
+            int attempt;
+            _attempts.TryGetValue(level.id, out attempt);
+            _attempts[level.id] = ++attempt;
+            Analytics.Track(new AnalyticsEvent("level_start").With("level", level.id).With("attempt", attempt));
             _sim.OnShot += HandleShot;
             _sim.OnBottleFinished += b => { BottleView v; if (_bottleViews.TryGetValue(b.Id, out v)) v.Kill(); };
             _sim.OnGameEnded += HandleGameEnded;
-            _sim.OnBottleLaunched += b => { _sfx.Launch(); ClearHint(); if (_boardView != null) _boardView.RefreshAll(); };
-            _sim.OnBottleDocked += (b, slot) => _sfx.Dock();
+            _sim.OnBottleLaunched += b =>
+            {
+                _sfx.Launch();
+                Haptics.Play(Haptics.Kind.Light);
+                ClearHint();
+                if (_boardView != null) _boardView.RefreshAll();
+            };
+            _sim.OnBottleDocked += (b, slot) => { _sfx.Dock(); Haptics.Play(Haptics.Kind.Medium); };
             _sim.OnCellDried += (x, y) =>
             {
                 _fx.Ring(_layout.GridToWorld(x, y), new Color(0.85f, 0.95f, 1f, 0.8f));
@@ -137,7 +152,7 @@ namespace GlowFlow.Game
             track.SetParent(_root, false);
             foreach (var node in _sim.Path.Nodes)
             {
-                var sr = GrayboxArt.MakeRenderer("Node", track, GrayboxArt.RoundedSquare, new Color(1, 1, 1, 0.1f), 0, 0.85f);
+                var sr = GrayboxArt.MakeRenderer("Node", track, GrayboxArt.SlotSprite, new Color(1, 1, 1, 0.1f), 0, 0.85f);
                 sr.transform.position = _layout.GridToWorld(node.X, node.Y);
             }
             // Giriş noktası işareti
@@ -152,7 +167,7 @@ namespace GlowFlow.Game
             _dockSlotViews.Clear();
             for (int i = 0; i < _sim.Dock.Count; i++)
             {
-                var sr = GrayboxArt.MakeRenderer("DockSlot_" + i, _root, GrayboxArt.RoundedSquare, new Color(1, 1, 1, 0.12f), 0, 0.95f);
+                var sr = GrayboxArt.MakeRenderer("DockSlot_" + i, _root, GrayboxArt.SlotSprite, new Color(1, 1, 1, 0.12f), 0, 0.95f);
                 sr.transform.position = _layout.DockSlotToWorld(i, _sim.Dock.Count);
                 _dockSlotViews.Add(sr);
             }
@@ -260,6 +275,7 @@ namespace GlowFlow.Game
             _combo = Time.time - _lastHitTime < ComboWindow ? _combo + 1 : 0;
             _lastHitTime = Time.time;
             _sfx.Pop(_combo);
+            Haptics.LightThrottled();
 #if UNITY_IOS || UNITY_ANDROID
             // Haptik: Faz 1'de hafif titreşim eklentisiyle değiştirilecek (Handheld.Vibrate çok güçlü).
 #endif
@@ -276,10 +292,19 @@ namespace GlowFlow.Game
                 ClearHint();
                 _fx.Confetti(_layout.WorldBounds(), _palette);
                 _sfx.Win();
+                Haptics.Play(Haptics.Kind.Success);
+                Analytics.Track(new AnalyticsEvent("level_win").With("level", _sim.Level.id)
+                    .With("moves", _sim.MovesUsed).With("par", _par).With("stars", _earnedStars)
+                    .With("hints", _hintsUsed).With("continues", _sim.ContinuesUsed)
+                    .With("seconds", Mathf.Round(Time.time - _levelStartTime)));
             }
             else if (result == GameResult.Lost)
             {
                 _sfx.Lose();
+                Haptics.Play(Haptics.Kind.Error);
+                Analytics.Track(new AnalyticsEvent("level_lose").With("level", _sim.Level.id)
+                    .With("moves", _sim.MovesUsed).With("progress", ProgressRatio())
+                    .With("seconds", Mathf.Round(Time.time - _levelStartTime)));
             }
         }
 
@@ -378,6 +403,8 @@ namespace GlowFlow.Game
             }
             _hintsUsed++;
             _sfx.Tap();
+            Analytics.Track(new AnalyticsEvent("hint_used").With("level", _sim.Level.id)
+                .With("hints_left", HintsPerLevel - _hintsUsed));
         }
 
         private void ClearHint()
@@ -392,13 +419,20 @@ namespace GlowFlow.Game
         {
             _hud = new GameObject("Hud").AddComponent<Hud>();
             _hud.transform.SetParent(transform, false);
-            _hud.Restart += () => LoadLevel(_levelIndex);
+            _hud.Restart += RestartLevel;
             _hud.Next += () => LoadLevel(_levelIndex + 1);
             _hud.Continue += ContinueWithExtraSlot;
             _hud.Hint += ShowHint;
             _hud.ToggleSpeed += () => _fast = !_fast;
             _hud.ToggleSound += () => Sfx.Muted = !Sfx.Muted;
-            _hud.StarPopped += () => { _sfx.Pop(_starPops++ * 3); };
+            _hud.ToggleHaptics += () =>
+            {
+                Haptics.Enabled = !Haptics.Enabled;
+                Haptics.Play(Haptics.Kind.Medium); // açınca hemen hissettir
+            };
+            _hud.StarPopped += () => { _sfx.Pop(_starPops++ * 3); Haptics.Play(Haptics.Kind.Medium); };
+            _hud.GetSalon = () => _salon;
+            _hud.BuySalonStep += BuySalonStep;
             _hud.PickLevel += LoadLevel;
             _hud.LevelCount = () => LevelRepository.Count;
             _hud.MaxUnlocked = () => Progress.MaxUnlocked;
@@ -412,14 +446,17 @@ namespace GlowFlow.Game
         private void LateUpdate()
         {
             if (_sim == null || _hud == null) return;
-            int initial = Mathf.Max(1, _initialLayers);
+            int earned = Progress.Stars;
             var s = new HudState
             {
                 LevelNumber = _levelIndex + 1,
                 Title = _sim.Level.title,
                 Hard = _sim.Level.hard,
                 TotalStars = Progress.Stars,
-                Progress01 = 1f - _sim.Board.RemainingLayers / (float)initial,
+                Progress01 = ProgressRatio(),
+                AvailableStars = _salon.Available(earned),
+                SalonReady = _salon.CanBuyNext(earned),
+                HapticsOn = Haptics.Enabled,
                 Moves = _sim.MovesUsed,
                 HintsLeft = HintsPerLevel - _hintsUsed,
                 Fast = _fast,
@@ -445,11 +482,51 @@ namespace GlowFlow.Game
             _hud.Bind(s);
         }
 
+        private float ProgressRatio()
+        {
+            return 1f - _sim.Board.RemainingLayers / (float)Mathf.Max(1, _initialLayers);
+        }
+
+        private void RestartLevel()
+        {
+            if (_sim.Result == GameResult.Playing && _sim.MovesUsed > 0)
+                Analytics.Track(new AnalyticsEvent("level_restart").With("level", _sim.Level.id)
+                    .With("moves", _sim.MovesUsed).With("progress", ProgressRatio()));
+            LoadLevel(_levelIndex);
+        }
+
+        // ---------------------------------------------------------------- Salon
+
+        private void BuySalonStep()
+        {
+            var step = _salon.NextStep;
+            var customer = _salon.Current;
+            bool customerFinished;
+            if (step == null || !_salon.BuyNext(Progress.Stars, out customerFinished))
+            {
+                _sfx.Tap();
+                return;
+            }
+            Progress.SaveSalon(_salon);
+            Analytics.Track(new AnalyticsEvent("salon_step").With("customer", customer.Name)
+                .With("step", step.Title).With("cost", step.Cost));
+            _sfx.Win();
+            Haptics.Play(Haptics.Kind.Success);
+
+            string feedback;
+            if (_salon.AllDone) feedback = customer.Name + " hazır! Bütün müşteriler tamam";
+            else if (customerFinished) feedback = customer.Name + " hazır! Sıradaki: " + _salon.Current.Name;
+            else feedback = step.Title + " tamam!";
+            LateUpdate(); // yıldız sayısını hemen güncelle
+            _hud.RefreshSalon(feedback);
+        }
+
         private void ContinueWithExtraSlot()
         {
             // Kayıp anındaki durumdan devam: tahta, kuyruk ve konveyör olduğu gibi kalır;
             // inemeyen şişe yeni slota iner.
             if (!_sim.Continue()) return;
+            Analytics.Track(new AnalyticsEvent("continue_used").With("level", _sim.Level.id));
             _layout = new Layout(_sim.Level.width, _sim.Level.height, _sim.Dock.Count, _sim.Columns.Count);
             RebuildDockSlots();
             FitCamera();

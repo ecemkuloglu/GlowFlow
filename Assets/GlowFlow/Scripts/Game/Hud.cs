@@ -26,6 +26,9 @@ namespace GlowFlow.Game
         public bool CanContinue;
         public string ResultNote;
         public int CurrentIndex;
+        public int AvailableStars;    // salonda harcanabilir yıldız
+        public bool SalonReady;       // sıradaki salon adımı alınabilir mi
+        public bool HapticsOn;
     }
 
     /// <summary>
@@ -46,13 +49,15 @@ namespace GlowFlow.Game
         /// <summary>Ekranın üstünde/altında HUD'un kapladığı oran (kamera bu alanları boş bırakır).</summary>
         public const float TopReserve = 0.2f, BottomReserve = 0.1f;
 
-        public event Action Restart, Next, Continue, Hint, ToggleSpeed, ToggleSound, StarPopped;
+        public event Action Restart, Next, Continue, Hint, ToggleSpeed, ToggleSound, ToggleHaptics, StarPopped, BuySalonStep;
         public event Action<int> PickLevel;
 
         /// <summary>Level seçme ekranının veri kaynakları.</summary>
         public Func<int> LevelCount;
         public Func<int, int> BestStarsAt;
         public Func<int> MaxUnlocked;
+        /// <summary>Salon ekranının veri kaynağı (GameController kayıtlı durumu verir).</summary>
+        public Func<Salon> GetSalon;
 
         private UIDocument _doc;
         private PanelSettings _settings;
@@ -77,8 +82,15 @@ namespace GlowFlow.Game
         private Label _winNote, _winBest;
         private readonly IconElement[] _winStars = new IconElement[3];
         private VisualElement _continueButton;
-        private Label _soundRowLabel, _speedRowLabel;
-        private IconElement _soundRowIcon;
+        private Label _soundRowLabel, _speedRowLabel, _hapticRowLabel;
+        private IconElement _soundRowIcon, _hapticRowIcon;
+        private VisualElement _salonDot, _winSalonButton;
+        // Salon
+        private VisualElement _salonModal, _salonSteps, _salonDoneBox;
+        private PortraitElement _portrait;
+        private Label _salonStars, _customerName, _customerWish, _salonProgressLabel, _salonFeedback;
+        private VisualElement _salonProgressFill;
+        private int _salonBuiltFor = -1;
         private VisualElement _levelGrid;
         private Label _levelsStars, _pageLabel;
         private int _page;
@@ -99,7 +111,7 @@ namespace GlowFlow.Game
         /// <summary>Duraklat menüsü ya da level ekranı açık mı (açıkken oyun durur).</summary>
         public bool IsPaused
         {
-            get { return Visible(_pauseModal) || Visible(_levelsModal); }
+            get { return Visible(_pauseModal) || Visible(_levelsModal) || Visible(_salonModal); }
         }
 
         // ---------------------------------------------------------------- Kurulum
@@ -149,6 +161,7 @@ namespace GlowFlow.Game
             _loseModal = BuildLoseModal();
             _pauseModal = BuildPauseModal();
             _levelsModal = BuildLevelsModal();
+            _salonModal = BuildSalonModal();
         }
 
         private void BuildTop(VisualElement parent)
@@ -169,12 +182,18 @@ namespace GlowFlow.Game
             _titleLabel.style.unityTextAlign = TextAnchor.MiddleLeft;
             _titleLabel.style.marginTop = -4;
 
-            var starPill = Ui.Box(bar).Ignore().Row().Bg(Ui.CardDark).Radius(44).Pad(14, 26);
-            starPill.style.height = 88;
+            // Yıldız sayacı = salon düğmesi (yıldızlar salonda harcanır).
+            var starPill = Ui.Button(bar, Ui.CardDark, Ui.Track, OpenSalon, 100);
+            starPill.contentContainer.style.paddingLeft = 24; starPill.contentContainer.style.paddingRight = 28;
+            starPill.style.minWidth = 170;
             Ui.Icon(starPill, IconKind.Star, 50, Ui.Gold);
             _starsLabel = Ui.Label(starPill, "0", 42, Ui.Text, true);
             _starsLabel.style.marginLeft = 12;
             _starsLabel.style.minWidth = 40;
+            _salonDot = Ui.Box(starPill).Ignore().Bg(Ui.Pink).Radius(16).Border(5, Ui.CardDark);
+            _salonDot.style.position = Position.Absolute;
+            _salonDot.style.right = -6; _salonDot.style.top = -8;
+            _salonDot.style.width = 32; _salonDot.style.height = 32;
 
             var menu = Ui.Button(bar, Ui.Plum, Ui.PlumDark, () => Show(_pauseModal, true), 100);
             menu.style.width = 100;
@@ -313,6 +332,11 @@ namespace GlowFlow.Game
             Ui.Label(next, "Sonraki level", 50, Ui.Text, true);
             Ui.Icon(next, IconKind.Play, 44, Ui.Text).style.marginLeft = 16;
 
+            _winSalonButton = Ui.Button(card, Ui.Gold, Ui.GoldDark, OpenSalon, 110);
+            _winSalonButton.style.marginTop = 22;
+            Ui.Icon(_winSalonButton, IconKind.Salon, 46, Ui.CardDark);
+            Ui.Label(_winSalonButton, "Salona git", 40, Ui.CardDark, true).style.marginLeft = 14;
+
             var again = Ui.Button(card, Ui.Plum, Ui.PlumDark, () => { if (Restart != null) Restart(); }, 110);
             again.style.marginTop = 22;
             Ui.Icon(again, IconKind.Restart, 46, Ui.Text);
@@ -361,6 +385,11 @@ namespace GlowFlow.Game
             Ui.Icon(resume, IconKind.Play, 48, Ui.Text);
             Ui.Label(resume, "Devam et", 50, Ui.Text, true).style.marginLeft = 16;
 
+            var salon = Ui.Button(card, Ui.Gold, Ui.GoldDark, () => { Show(_pauseModal, false); OpenSalon(); }, 120);
+            salon.style.marginTop = 22;
+            Ui.Icon(salon, IconKind.Salon, 48, Ui.CardDark);
+            Ui.Label(salon, "Salon", 44, Ui.CardDark, true).style.marginLeft = 14;
+
             var levels = Ui.Button(card, Ui.Plum, Ui.PlumDark, () => { Show(_pauseModal, false); OpenLevels(); }, 120);
             levels.style.marginTop = 22;
             Ui.Icon(levels, IconKind.Star, 50, Ui.Gold);
@@ -373,18 +402,194 @@ namespace GlowFlow.Game
 
             var toggles = Ui.Box(card).Ignore().Row();
             toggles.style.marginTop = 22;
-            var sound = Ui.Button(toggles, Ui.CardDark, Ui.Track, () => { if (ToggleSound != null) ToggleSound(); }, 110);
-            sound.style.flexGrow = 1; sound.style.flexBasis = 0;
-            _soundRowIcon = Ui.Icon(sound, IconKind.Sound, 48, Ui.Text);
-            _soundRowLabel = Ui.Label(sound, "Ses açık", 38, Ui.Text, true);
-            _soundRowLabel.style.marginLeft = 12;
-            var speed = Ui.Button(toggles, Ui.CardDark, Ui.Track, () => { if (ToggleSpeed != null) ToggleSpeed(); }, 110);
-            speed.style.flexGrow = 1; speed.style.flexBasis = 0;
-            speed.style.marginLeft = 22;
-            Ui.Icon(speed, IconKind.Speed, 48, Ui.Text);
-            _speedRowLabel = Ui.Label(speed, "Hız 1x", 38, Ui.Text, true);
-            _speedRowLabel.style.marginLeft = 12;
+            // Ayar düğmeleri: kapalıyken soluk görünür.
+            var sound = ToggleButton(toggles, () => { if (ToggleSound != null) ToggleSound(); }, IconKind.Sound, "Ses",
+                out _soundRowIcon, out _soundRowLabel);
+            var haptic = ToggleButton(toggles, () => { if (ToggleHaptics != null) ToggleHaptics(); }, IconKind.Vibrate, "Titreşim",
+                out _hapticRowIcon, out _hapticRowLabel);
+            haptic.style.marginLeft = 18;
+            IconElement speedIcon;
+            var speed = ToggleButton(toggles, () => { if (ToggleSpeed != null) ToggleSpeed(); }, IconKind.Speed, "1x",
+                out speedIcon, out _speedRowLabel);
+            speed.style.marginLeft = 18;
             return m;
+        }
+
+        private PressButton ToggleButton(VisualElement parent, Action onClick, IconKind icon, string text,
+            out IconElement iconEl, out Label label)
+        {
+            var b = Ui.Button(parent, Ui.CardDark, Ui.Track, onClick, 110);
+            b.style.flexGrow = 1; b.style.flexBasis = 0;
+            b.contentContainer.style.paddingLeft = 10; b.contentContainer.style.paddingRight = 10;
+            iconEl = Ui.Icon(b, icon, 46, Ui.Text);
+            label = Ui.Label(b, text, 34, Ui.Text, true);
+            label.style.marginLeft = 10;
+            return b;
+        }
+
+        // ---------------------------------------------------------------- Salon
+
+        private VisualElement BuildSalonModal()
+        {
+            VisualElement card;
+            var m = Modal("SalonModal", out card);
+            card.style.width = 960;
+            card.style.paddingTop = 44; card.style.paddingBottom = 44;
+
+            var head = Ui.Box(card).Ignore().Row();
+            var t = ModalTitle(head, "Salon");
+            t.style.unityTextAlign = TextAnchor.MiddleLeft;
+            var pill = Ui.Box(head).Ignore().Row().Bg(Ui.CardDark).Radius(36).Pad(10, 22).Margin(0, 0, 0, 24);
+            Ui.Icon(pill, IconKind.Star, 40, Ui.Gold);
+            _salonStars = Ui.Label(pill, "0", 36, Ui.Text, true);
+            _salonStars.style.marginLeft = 10;
+            Ui.Spacer(head);
+            CloseButton(head, CloseSalon);
+
+            var person = Ui.Box(card).Ignore().Row();
+            person.style.marginTop = 24;
+            _portrait = new PortraitElement();
+            _portrait.style.width = 340; _portrait.style.height = 340;
+            _portrait.style.flexShrink = 0;
+            person.Add(_portrait);
+            var info = Ui.Box(person).Ignore();
+            info.style.flexGrow = 1; info.style.flexShrink = 1;
+            info.style.marginLeft = 30;
+            var tag = Ui.Label(info, "MÜŞTERİ", 26, Ui.Pink, true);
+            tag.style.unityTextAlign = TextAnchor.MiddleLeft;
+            tag.style.letterSpacing = 4;
+            _customerName = Ui.Label(info, "", 60, Ui.Text, true);
+            _customerName.style.unityTextAlign = TextAnchor.MiddleLeft;
+            _customerWish = Ui.Label(info, "", 32, Ui.Muted);
+            _customerWish.style.unityTextAlign = TextAnchor.UpperLeft;
+            _customerWish.style.whiteSpace = WhiteSpace.Normal;
+            _customerWish.style.marginTop = 8;
+            var progRow = Ui.Box(info).Ignore().Row();
+            progRow.style.marginTop = 22;
+            var track = Ui.Box(progRow).Ignore().Bg(Ui.Track).Radius(12);
+            track.style.flexGrow = 1; track.style.height = 24; track.style.overflow = Overflow.Hidden;
+            _salonProgressFill = Ui.Box(track).Ignore().Bg(Ui.Gold).Radius(12);
+            _salonProgressFill.style.height = Length.Percent(100);
+            _salonProgressLabel = Ui.Label(progRow, "0/4", 30, Ui.Text, true);
+            _salonProgressLabel.style.marginLeft = 16;
+
+            _salonFeedback = Ui.Label(card, "", 36, Ui.Gold, true);
+            _salonFeedback.style.marginTop = 18;
+            _salonFeedback.style.height = 46;
+
+            _salonSteps = Ui.Box(card).Ignore();
+            _salonSteps.style.marginTop = 6;
+
+            _salonDoneBox = Ui.Box(card).Ignore();
+            _salonDoneBox.style.alignItems = Align.Center;
+            _salonDoneBox.style.marginTop = 20;
+            Ui.Icon(_salonDoneBox, IconKind.Star, 120, Ui.Gold);
+            var dl = Ui.Label(_salonDoneBox, "Bütün müşteriler ışıl ışıl!\nYeni müşteriler yakında.", 40, Ui.Text, true);
+            dl.style.whiteSpace = WhiteSpace.Normal;
+            dl.style.marginTop = 16;
+            return m;
+        }
+
+        private void CloseSalon()
+        {
+            Show(_salonModal, false);
+            // Kazanma ekranından gelindiyse oraya dön (Sonraki level düğmesi orada).
+            if (_shownResult == GameResult.Won) Show(_winModal, true);
+            else if (_shownResult == GameResult.Lost) Show(_loseModal, true);
+        }
+
+        public void OpenSalon()
+        {
+            Show(_winModal, false);
+            Show(_loseModal, false);
+            _salonFeedback.text = "";
+            RefreshSalon(null);
+            Show(_salonModal, true);
+        }
+
+        /// <summary>Salon ekranını yeniden çizer. feedback doluysa altın yazıyla gösterilir ve portre zıplar.</summary>
+        public void RefreshSalon(string feedback)
+        {
+            if (GetSalon == null) return;
+            var salon = GetSalon();
+            int available = _state.AvailableStars;
+            _salonBuiltFor = available;
+            _salonStars.text = available.ToString();
+
+            var c = salon.Current;
+            int done = salon.AllDone ? c.Steps.Length : salon.CurrentStepIndex;
+            _customerName.text = c.Name;
+            _customerWish.text = c.Wish;
+            _salonProgressLabel.text = done + "/" + c.Steps.Length;
+            _salonProgressFill.style.width = Length.Percent(100f * done / c.Steps.Length);
+            _portrait.Set(c, salon.DoneFeatures());
+
+            if (feedback != null)
+            {
+                _salonFeedback.text = feedback;
+                AddTween(_portrait, 0f, 0.45f, (e, k) =>
+                {
+                    float sc = 1f + 0.12f * Mathf.Sin(k * Mathf.PI);
+                    e.style.scale = new Scale(new Vector3(sc, sc, 1f));
+                });
+                AddTween(_salonFeedback, 0f, 0.3f, (e, k) =>
+                {
+                    float sc = 0.6f + 0.4f * EaseOutBack(k);
+                    e.style.scale = new Scale(new Vector3(sc, sc, 1f));
+                });
+            }
+
+            _salonSteps.Clear();
+            _salonSteps.style.display = salon.AllDone ? DisplayStyle.None : DisplayStyle.Flex;
+            _salonDoneBox.style.display = salon.AllDone ? DisplayStyle.Flex : DisplayStyle.None;
+            if (salon.AllDone) return;
+
+            for (int i = 0; i < c.Steps.Length; i++)
+            {
+                var step = c.Steps[i];
+                bool isDone = i < done, isNext = i == done;
+                var row = Ui.Box(_salonSteps).Ignore().Row().Radius(30).Pad(10, 18);
+                row.style.height = 104;
+                row.style.marginTop = 12;
+                row.Bg(isNext ? new Color(1f, 1f, 1f, 0.07f) : new Color(0, 0, 0, 0));
+
+                var dot = Ui.Box(row).Ignore().Radius(32).Bg(isDone ? Ui.Pink : isNext ? Ui.Gold : Ui.CardDark);
+                dot.style.width = 64; dot.style.height = 64;
+                dot.style.justifyContent = Justify.Center; dot.style.alignItems = Align.Center;
+                if (isDone) Ui.Icon(dot, IconKind.Check, 40, Ui.Text);
+                else Ui.Label(dot, (i + 1).ToString(), 32, isNext ? Ui.CardDark : Ui.Muted, true);
+
+                var title = Ui.Label(row, step.Title, 40, isDone || isNext ? Ui.Text : Ui.Muted, isNext);
+                title.style.marginLeft = 24;
+                title.style.flexGrow = 1;
+                title.style.unityTextAlign = TextAnchor.MiddleLeft;
+
+                if (isDone)
+                {
+                    Ui.Label(row, "Tamam", 32, Ui.Pink, true);
+                }
+                else if (isNext)
+                {
+                    bool affordable = available >= step.Cost;
+                    if (!affordable)
+                    {
+                        var need = Ui.Label(row, (step.Cost - available) + " eksik", 28, Ui.Muted);
+                        need.style.marginRight = 18;
+                    }
+                    var buy = Ui.Button(row, Ui.Gold, Ui.GoldDark, () => { if (BuySalonStep != null) BuySalonStep(); }, 86);
+                    buy.style.minWidth = 190;
+                    Ui.Icon(buy, IconKind.Star, 40, Ui.CardDark);
+                    Ui.Label(buy, step.Cost.ToString(), 40, Ui.CardDark, true).style.marginLeft = 8;
+                    Ui.SetDisabledLook(buy, !affordable);
+                }
+                else
+                {
+                    var cost = Ui.Box(row).Ignore().Row();
+                    cost.style.opacity = 0.5f;
+                    Ui.Icon(cost, IconKind.Star, 34, Ui.Gold);
+                    Ui.Label(cost, step.Cost.ToString(), 34, Ui.Text, true).style.marginLeft = 6;
+                }
+            }
         }
 
         private VisualElement BuildLevelsModal()
@@ -604,7 +809,11 @@ namespace GlowFlow.Game
             _levelLabel.text = "LEVEL " + s.LevelNumber;
             _titleLabel.text = s.Title;
             _hardTag.style.display = s.Hard ? DisplayStyle.Flex : DisplayStyle.None;
-            _starsLabel.text = s.TotalStars.ToString();
+            _starsLabel.text = s.AvailableStars.ToString();
+            _salonDot.style.display = s.SalonReady ? DisplayStyle.Flex : DisplayStyle.None;
+            _winSalonButton.style.display = s.SalonReady ? DisplayStyle.Flex : DisplayStyle.None;
+            // Salon açıkken yıldız sayısı değişirse satırları (alınabilir/eksik) yeniden kur.
+            if (Visible(_salonModal) && s.AvailableStars != _salonBuiltFor) RefreshSalon(null);
 
             int pct = Mathf.RoundToInt(s.Progress01 * 100f);
             _progressLabel.text = pct + "%";
@@ -629,9 +838,13 @@ namespace GlowFlow.Game
 
         private void RefreshToggles()
         {
-            _soundRowLabel.text = _state.Muted ? "Ses kapalı" : "Ses açık";
             _soundRowIcon.Set(_state.Muted ? IconKind.Mute : IconKind.Sound, Ui.Text);
-            _speedRowLabel.text = _state.Fast ? "Hız 2x" : "Hız 1x";
+            _soundRowLabel.style.opacity = _state.Muted ? 0.5f : 1f;
+            _soundRowIcon.style.opacity = _state.Muted ? 0.5f : 1f;
+            _hapticRowIcon.Set(_state.HapticsOn ? IconKind.Vibrate : IconKind.VibrateOff, Ui.Text);
+            _hapticRowLabel.style.opacity = _state.HapticsOn ? 1f : 0.5f;
+            _hapticRowIcon.style.opacity = _state.HapticsOn ? 1f : 0.5f;
+            _speedRowLabel.text = _state.Fast ? "2x" : "1x";
         }
 
         private void OnResultChanged(HudState s)
@@ -643,6 +856,7 @@ namespace GlowFlow.Game
 
             Show(_pauseModal, false);
             Show(_levelsModal, false);
+            Show(_salonModal, false);
 
             if (s.Result == GameResult.Won)
             {

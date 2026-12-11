@@ -51,10 +51,17 @@ namespace GlowFlow.Game
             }
         }
 
+        // Skin (Resources/GlowFlowSkin) varsa onun sprite'ları, yoksa kodla üretilenler.
+        public static Sprite CellSprite { get { return GlowFlowSkin.Pick(s => s.cell, RoundedSquare); } }
+        public static Sprite BottleSprite { get { return GlowFlowSkin.Pick(s => s.bottle, Circle); } }
+        public static Sprite SlotSprite { get { return GlowFlowSkin.Pick(s => s.slot, RoundedSquare); } }
+
         public static Font Font
         {
             get
             {
+                if (_font != null) return _font;
+                _font = GlowFlowSkin.Pick(s => s.font, (Font)null);
                 if (_font != null) return _font;
                 // Unity 2022.2+ "LegacyRuntime.ttf", eski sürümler "Arial.ttf" kullanır.
                 try { _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); } catch { }

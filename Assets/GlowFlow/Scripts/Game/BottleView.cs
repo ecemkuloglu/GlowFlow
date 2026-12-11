@@ -29,8 +29,8 @@ namespace GlowFlow.Game
                 GrayboxArt.MakeRenderer("Glitter", transform, GrayboxArt.Circle, new Color(1f, 0.85f, 0.3f), 9, 1.15f);
             _hintRing = GrayboxArt.MakeRenderer("HintRing", transform, GrayboxArt.Circle, new Color(1f, 1f, 1f, 0.9f), 8, 1.35f);
             _hintRing.enabled = false;
-            _shadow = GrayboxArt.MakeRenderer("Shadow", transform, GrayboxArt.Circle, new Color(0, 0, 0, 0.35f), 9, 1.02f);
-            _body = GrayboxArt.MakeRenderer("Body", transform, GrayboxArt.Circle, color, 10, 0.95f);
+            _shadow = GrayboxArt.MakeRenderer("Shadow", transform, GrayboxArt.BottleSprite, new Color(0, 0, 0, 0.35f), 9, 1.02f);
+            _body = GrayboxArt.MakeRenderer("Body", transform, GrayboxArt.BottleSprite, color, 10, 0.95f);
             _label = GrayboxArt.MakeLabel(transform, bottle.Shots.ToString(), 11);
 
             var col = gameObject.AddComponent<CircleCollider2D>();

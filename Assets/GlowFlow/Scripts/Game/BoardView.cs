@@ -36,11 +36,11 @@ namespace GlowFlow.Game
                     cell.position = layout.GridToWorld(x, y);
 
                     GrayboxArt.MakeRenderer("Slot", cell, GrayboxArt.Square, new Color(1, 1, 1, 0.06f), 0, 0.96f);
-                    var top = GrayboxArt.MakeRenderer("Top", cell, GrayboxArt.RoundedSquare, Color.white, 1, 0.9f);
+                    var top = GrayboxArt.MakeRenderer("Top", cell, GrayboxArt.CellSprite, Color.white, 1, 0.9f);
                     var under = GrayboxArt.MakeRenderer("Under", cell, GrayboxArt.Circle, Color.white, 2, 0.32f);
                     under.transform.localPosition = new Vector3(0.24f, -0.24f, 0);
 
-                    var wet = GrayboxArt.MakeRenderer("Wet", cell, GrayboxArt.RoundedSquare, WetColor, 3, 0.9f);
+                    var wet = GrayboxArt.MakeRenderer("Wet", cell, GrayboxArt.CellSprite, WetColor, 3, 0.9f);
                     var wetLabel = GrayboxArt.MakeLabel(cell, "", 4, 0.1f);
                     wetLabel.color = new Color(0.2f, 0.25f, 0.4f);
 

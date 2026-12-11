@@ -52,6 +52,21 @@ namespace GlowFlow.Game
         private const string LevelKey = "gf_level_index";
         private const string StarsKey = "gf_stars";
         private const string UnlockedKey = "gf_unlocked";
+        private const string SalonStepsKey = "gf_salon_steps";
+        private const string SalonSpentKey = "gf_salon_spent";
+
+        /// <summary>Kayıtlı salon durumu (tamamlanan adım + harcanan yıldız).</summary>
+        public static GlowFlow.Core.Salon LoadSalon()
+        {
+            return new GlowFlow.Core.Salon(PlayerPrefs.GetInt(SalonStepsKey, 0), PlayerPrefs.GetInt(SalonSpentKey, 0));
+        }
+
+        public static void SaveSalon(GlowFlow.Core.Salon salon)
+        {
+            PlayerPrefs.SetInt(SalonStepsKey, salon.CompletedSteps);
+            PlayerPrefs.SetInt(SalonSpentKey, salon.SpentStars);
+            PlayerPrefs.Save();
+        }
 
         /// <summary>Açılmış en yüksek level indeksi (level seçme ekranı). Eski kayıtlarda LevelIndex'ten türetilir.</summary>
         public static int MaxUnlocked
@@ -100,6 +115,8 @@ namespace GlowFlow.Game
             PlayerPrefs.DeleteKey(LevelKey);
             PlayerPrefs.DeleteKey(StarsKey);
             PlayerPrefs.DeleteKey(UnlockedKey);
+            PlayerPrefs.DeleteKey(SalonStepsKey);
+            PlayerPrefs.DeleteKey(SalonSpentKey);
             for (int id = 0; id <= 999; id++) PlayerPrefs.DeleteKey(BestKey(id));
             PlayerPrefs.Save();
         }

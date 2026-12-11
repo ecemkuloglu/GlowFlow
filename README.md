@@ -1,14 +1,14 @@
-# Glow Flow: Salon Puzzle (Faz 0 prototip)
+# Glow Flow: Salon Puzzle (prototip)
 
 Oje şişeleri konveyörde (salon tezgâhında) piksel tasarımın etrafında döner ve aynı renkteki pikselleri boyar/temizler.
-Bu klasör, tasarım dokümanındaki **Faz 0 gri kutu prototipi**: çekirdek oynanış, 10 level, PNG → level aracı ve testler.
+Bu Unity projesi çekirdek oynanışı, 15 levelı, PNG → level aracını ve testleri içerir.
 
-## Kurulum (Unity 2022.3 LTS veya Unity 6)
+## Kurulum (Unity 6)
 
-1. Yeni bir **2D (URP ya da Built-in)** proje aç.
-2. Bu zip'teki `Assets/GlowFlow` klasörünü projenin `Assets/` klasörüne kopyala.
-3. Üst menü: **Glow Flow ▸ Create Prototype Scene** → sahne oluşur → **Play**.
-4. Telefonda denemek için: Build Settings'e sahneyi ekle, platformu iOS/Android yap, ekran yönü **Portrait**.
+1. Depoyu klonla veya GitHub'dan indir.
+2. Unity Hub'da **Add project from disk** ile depo klasörünü aç. Proje Unity 6 ile yapılandırılmıştır.
+3. `Assets/GlowFlow/Scenes/GlowFlow_Prototype.unity` sahnesini açıp **Play**'e bas. Sahneyi yeniden oluşturmak için üst menüden **Glow Flow ▸ Create Prototype Scene**'i seç.
+4. Telefonda denemek için platformu iOS/Android olarak seç ve ekran yönünü **Portrait** yap.
 
 Input System paketi kuruluysa onu, değilse eski Input'u otomatik kullanır.
 
@@ -25,6 +25,7 @@ Input System paketi kuruluysa onu, değilse eski Input'u otomatik kullanır.
 - **Reklamla devam:** kaybedince bir kez, kaldığın yerden +1 bekleme slotuyla devam edebilirsin (tahta ve kuyruk korunur). Devam edilen level en fazla 1 ★ verir.
 - **Arayüz:** üstte level adı, toplam yıldız ve menü (≡); altında tasarımın ne kadarının temizlendiğini gösteren çubuk ve "şu an bitse kaç yıldız" göstergesi (kaç hamle hakkın kaldığıyla). Altta hız (1x/2x) ve ipucu düğmeleri. Menüden devam/leveller/baştan başla/ses/hız.
 - **İpucu** (sağ altta, level başına 3 hak): önerilen şişenin etrafında beyaz bir halka atar. İpucu her olası hamleyi oyunun bir kopyasında dener ve sonrasını otomatik çözücüyle oynatıp en iyisini seçer; gerekirse "bekle" der. İpucu kullanılan level en fazla 2 ★ verir.
+- **Salon:** levellardan kazanılan yıldızlar salonda harcanır. Üst bardaki yıldız sayacına (ya da menüdeki **Salon**'a) dokun: sıradaki müşterinin makeover adımlarını (saç, cilt, göz, ruj, oje, elbise) sırayla yıldızla açarsın ve portresi her adımda değişir. Müşteri bitince sıradaki gelir (Elif → Zeynep → Derya → Melis). Alınabilir bir adım varsa yıldız sayacında pembe nokta ve kazanma ekranında **Salona git** düğmesi çıkar.
 - **Leveller** (menüden): tüm levelları, en iyi yıldızları ve kilitli olanları gösterir. Menü ya da level ekranı açıkken oyun durur.
 
 ## Klasör yapısı
@@ -38,6 +39,8 @@ Assets/GlowFlow/
     GameSimulation.cs  Kurallar: fırlatma, adım, atış, dock, kazan/kaybet; hamle kaydı + Replay()
     LevelBuilder.cs    Tasarımdan şişe üretimi + GreedySolver (çözülebilirlik kontrolü)
     StarRating.cs      Yıldız hesabı (çözücüye göre par)
+    Salon.cs           Salon meta oyunu: müşteriler, makeover adımları, yıldız harcama
+    AnalyticsEvent.cs  Analitik olayı + tek satır JSON
     HintAdvisor.cs     İpucu: hamleleri oyunun kopyasında deneyip en iyisini seçer
   Scripts/Game/      Unity görsel katmanı (gri kutu)
     GameController.cs  Sahneyi kodla kurar, girdi, HUD, booster
@@ -46,8 +49,13 @@ Assets/GlowFlow/
     Sfx.cs             Kodla üretilen ses efektleri (dosya gerekmez), kombo sesi
     Hud.cs             Oyun arayüzü (UI Toolkit, tamamen kodla): üst bar, durum kartı, alt bar, modallar
     UiKit.cs           Arayüz renkleri, stil yardımcıları, basılabilir düğme, vektör ikonlar (Painter2D)
+    PortraitElement.cs Salon müşterisinin vektör portresi (adımlar portrede görünür)
+    Analytics.cs       Analitik giriş noktası ve sink'ler (Console + analytics.jsonl)
+    Haptics.cs         iOS/Android dokunsal geri bildirim
+    GlowFlowSkin.cs    Gerçek sprite/ses/font için bağlantı noktası (Resources/GlowFlowSkin.asset)
+  Plugins/iOS/       GlowFlowHaptics.mm (UIImpactFeedbackGenerator)
   Editor/
-    GlowFlowMenu.cs     Sahne oluşturma, ilerleme sıfırlama
+    GlowFlowMenu.cs     Sahne oluşturma, skin oluşturma, ilerleme sıfırlama
     PngToLevelWindow.cs PNG → Level aracı
   Resources/Levels/  level_001.json … level_015.json
   Tests/EditMode/    NUnit testleri (Window ▸ General ▸ Test Runner)
@@ -95,6 +103,38 @@ Araç şişeleri üretir, otomatik çözücüyle kazanılabilir olduğunu doğru
 
 Zorluk eğrisi henüz kaba bir taslak; oynadıkça `Opt` değerleri (atış, slot, sütun) ayarlanmalı.
 
+## Analitik
+
+Olaylar `Analytics.Track` ile gönderilir. Şu an Editor/development build'de Console'a (`[Analytics] {...}`) ve cihazda
+`Application.persistentDataPath/analytics.jsonl` dosyasına (satır başına bir JSON, 1 MB'da döner) yazılır.
+Gerçek SDK'yı bağlamak için `IAnalyticsSink` uygulayan bir sınıf yazıp açılışta `Analytics.AddSink(...)` çağırmak yeter.
+
+| Olay | Parametreler |
+|---|---|
+| `level_start` | level, attempt |
+| `level_win` | level, moves, par, stars, hints, continues, seconds |
+| `level_lose` | level, moves, progress (0-1), seconds |
+| `level_restart` | level, moves, progress |
+| `continue_used` | level |
+| `hint_used` | level, hints_left |
+| `salon_step` | customer, step, cost |
+
+Her olayda ayrıca `event`, `session` (açılış başına rastgele kimlik) ve `ts` (Unix ms) vardır. Kişisel veri toplanmaz.
+
+## Haptik
+
+Fırlatma (hafif), isabet (hafif, seyreltilmiş), bekleme alanına inme (orta), yıldız (orta), kazanma (başarı), kaybetme (hata).
+iOS'ta `Plugins/iOS/GlowFlowHaptics.mm`, Android 8+'da `VibrationEffect` kullanılır; editörde bir şey yapmaz.
+Menüdeki **Titreşim** düğmesiyle kapatılabilir.
+
+## Gerçek sanat, ses ve font
+
+**Glow Flow ▸ Create Skin Asset** → `Resources/GlowFlowSkin.asset` oluşur. Inspector'dan atanan her şey kodla üretilen
+yerine kullanılır; boş bırakılan alanlar gri kutu hâlinde kalır:
+- **Font:** arayüz ve şişe sayıları (Türkçe karakterleri içeren bir font seç).
+- **Sprite'lar:** `cell` (piksel hücresi), `bottle` (oje şişesi), `slot` (konveyör/bekleme yeri). Beyaz tonlu çiz; oyun palet rengiyle boyar.
+- **Sesler:** pop, launch, dock, dried, tap, win, lose.
+
 ## Faz 1 için sıradaki işler
 
 - ~~Gerçek "reklamla devam"~~ ✅ (gerçek reklam SDK'sı hâlâ bağlanmadı)
@@ -102,6 +142,7 @@ Zorluk eğrisi henüz kaba bir taslak; oynadıkça `Opt` değerleri (atış, slo
 - ~~Yıldız puanlama, ses, temel efektler, hız düğmesi~~ ✅
 - ~~İpucu booster'ı, level seçme ekranı~~ ✅
 - ~~OnGUI yerine gerçek arayüz~~ ✅ (UI Toolkit; ek paket gerekmez)
-- Salon meta ekranı: yıldız → müşteri makeover adımları.
-- Gerçek sanat (sprite atlas), gerçek ses dosyaları, haptik, marka fontu (şu an Unity'nin yerleşik fontu).
-- Analitik: level başlangıç/bitiş/kayıp eventleri.
+- ~~Salon meta ekranı: yıldız → müşteri makeover adımları~~ ✅
+- ~~Haptik~~ ✅ (iOS + Android; gerçek cihazda denenmeli)
+- ~~Analitik: level başlangıç/bitiş/kayıp eventleri~~ ✅ (yerel dosya; gerçek SDK Faz 2)
+- Gerçek sanat, ses dosyaları ve marka fontu: kod tarafı hazır (Skin asset); dosyaların sanatçıdan gelmesi gerekiyor.

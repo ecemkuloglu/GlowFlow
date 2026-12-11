@@ -32,6 +32,7 @@ namespace GlowFlow.Game
             }
             if (FindAnyObjectByType<AudioListener>() == null) gameObject.AddComponent<AudioListener>();
 
+            // Skin'de gerçek ses dosyası varsa o, yoksa kodla üretilen ses.
             _pop = Tone("pop", 0.07f, t => 880f + 400f * t, 0.35f, sharp: true);
             _tap = Tone("tap", 0.05f, t => 600f, 0.25f, sharp: true);
             _launch = Tone("launch", 0.16f, t => 300f + 500f * t, 0.3f);
@@ -39,6 +40,13 @@ namespace GlowFlow.Game
             _dry = Tone("dry", 0.25f, t => 1320f, 0.18f);
             _win = Arpeggio("win", new[] { 523.25f, 659.25f, 783.99f, 1046.5f }, 0.11f, 0.35f);
             _lose = Arpeggio("lose", new[] { 392f, 329.63f, 261.63f }, 0.16f, 0.35f);
+            _pop = GlowFlowSkin.Pick(s => s.pop, _pop);
+            _tap = GlowFlowSkin.Pick(s => s.tap, _tap);
+            _launch = GlowFlowSkin.Pick(s => s.launch, _launch);
+            _dock = GlowFlowSkin.Pick(s => s.dock, _dock);
+            _dry = GlowFlowSkin.Pick(s => s.dried, _dry);
+            _win = GlowFlowSkin.Pick(s => s.win, _win);
+            _lose = GlowFlowSkin.Pick(s => s.lose, _lose);
         }
 
         public void Pop(int combo) { Play(_pop, 1f + 0.06f * Mathf.Min(combo, 14)); }

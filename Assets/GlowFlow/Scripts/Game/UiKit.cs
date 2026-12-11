@@ -206,7 +206,7 @@ namespace GlowFlow.Game
         }
     }
 
-    public enum IconKind { Star, Menu, Restart, Sound, Mute, Speed, Lock, Bulb, Close, Play, Plus }
+    public enum IconKind { Star, Menu, Restart, Sound, Mute, Speed, Lock, Bulb, Close, Play, Plus, Vibrate, VibrateOff, Check, Salon }
 
     /// <summary>Painter2D ile çizilen basit vektör ikon.</summary>
     public class IconElement : VisualElement
@@ -375,6 +375,66 @@ namespace GlowFlow.Game
                     p.LineTo(c + new Vector2(0.1f * s, 0.42f * s));
                     p.Stroke();
                     break;
+
+                case IconKind.Vibrate:
+                case IconKind.VibrateOff:
+                {
+                    // Telefon + iki yanda titreşim çizgileri
+                    p.lineWidth = s * 0.09f;
+                    p.BeginPath();
+                    p.MoveTo(c + new Vector2(-0.14f * s, -0.34f * s));
+                    p.LineTo(c + new Vector2(0.14f * s, -0.34f * s));
+                    p.LineTo(c + new Vector2(0.14f * s, 0.34f * s));
+                    p.LineTo(c + new Vector2(-0.14f * s, 0.34f * s));
+                    p.ClosePath();
+                    p.Stroke();
+                    for (int k = -1; k <= 1; k += 2)
+                    {
+                        p.BeginPath();
+                        p.MoveTo(c + new Vector2(k * 0.3f * s, -0.16f * s));
+                        p.LineTo(c + new Vector2(k * 0.38f * s, -0.06f * s));
+                        p.LineTo(c + new Vector2(k * 0.3f * s, 0.04f * s));
+                        p.LineTo(c + new Vector2(k * 0.38f * s, 0.14f * s));
+                        p.Stroke();
+                    }
+                    if (_kind == IconKind.VibrateOff)
+                    {
+                        p.BeginPath();
+                        p.MoveTo(c + new Vector2(-0.42f * s, 0.42f * s));
+                        p.LineTo(c + new Vector2(0.42f * s, -0.42f * s));
+                        p.Stroke();
+                    }
+                    break;
+                }
+
+                case IconKind.Check:
+                    p.lineWidth = s * 0.14f;
+                    p.BeginPath();
+                    p.MoveTo(c + new Vector2(-0.28f * s, 0.02f * s));
+                    p.LineTo(c + new Vector2(-0.08f * s, 0.22f * s));
+                    p.LineTo(c + new Vector2(0.3f * s, -0.2f * s));
+                    p.Stroke();
+                    break;
+
+                case IconKind.Salon:
+                {
+                    // Oje şişesi: kapak + gövde
+                    p.BeginPath();
+                    p.MoveTo(c + new Vector2(-0.1f * s, -0.46f * s));
+                    p.LineTo(c + new Vector2(0.1f * s, -0.46f * s));
+                    p.LineTo(c + new Vector2(0.1f * s, -0.1f * s));
+                    p.LineTo(c + new Vector2(-0.1f * s, -0.1f * s));
+                    p.ClosePath();
+                    p.Fill();
+                    p.BeginPath();
+                    p.MoveTo(c + new Vector2(-0.28f * s, -0.04f * s));
+                    p.LineTo(c + new Vector2(0.28f * s, -0.04f * s));
+                    p.LineTo(c + new Vector2(0.3f * s, 0.42f * s));
+                    p.LineTo(c + new Vector2(-0.3f * s, 0.42f * s));
+                    p.ClosePath();
+                    p.Fill();
+                    break;
+                }
 
                 case IconKind.Close:
                 case IconKind.Plus:

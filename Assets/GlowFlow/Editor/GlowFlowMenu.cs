@@ -23,6 +23,22 @@ namespace GlowFlow.EditorTools
             Debug.Log("Glow Flow sahnesi oluşturuldu: " + ScenePath + " — Play'e bas.");
         }
 
+        [MenuItem("Glow Flow/Create Skin Asset", priority = 10)]
+        public static void CreateSkin()
+        {
+            const string path = "Assets/GlowFlow/Resources/GlowFlowSkin.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<GlowFlowSkin>(path);
+            if (existing == null)
+            {
+                existing = ScriptableObject.CreateInstance<GlowFlowSkin>();
+                AssetDatabase.CreateAsset(existing, path);
+                AssetDatabase.SaveAssets();
+                Debug.Log("Skin oluşturuldu: " + path + " — sprite, ses ve fontu Inspector'dan ata.");
+            }
+            Selection.activeObject = existing;
+            EditorGUIUtility.PingObject(existing);
+        }
+
         [MenuItem("Glow Flow/Reset Progress", priority = 20)]
         public static void ResetProgress()
         {

@@ -401,5 +401,78 @@ namespace GlowFlow.Tests
                 Assert.LessOrEqual(sim.MovesUsed, StarRating.Par(sim.Level), Path.GetFileName(f) + ": ipucu çözücüden kötü");
             }
         }
+
+        // ---------------------------------------------------------------- Salon
+
+        [Test]
+        public void Salon_BuysStepsInOrder_AndSpendsStars()
+        {
+            var salon = new Salon(0, 0);
+            var first = salon.NextStep;
+            Assert.AreEqual("Elif", salon.Current.Name);
+            bool finished;
+            Assert.IsFalse(salon.BuyNext(first.Cost - 1, out finished), "yetersiz yıldız");
+            Assert.IsTrue(salon.BuyNext(first.Cost, out finished));
+            Assert.IsFalse(finished);
+            Assert.AreEqual(1, salon.CompletedSteps);
+            Assert.AreEqual(first.Cost, salon.SpentStars);
+            Assert.AreEqual(0, salon.Available(first.Cost));
+            Assert.IsTrue(salon.DoneFeatures().Contains(first.Feature));
+        }
+
+        [Test]
+        public void Salon_MovesToNextCustomer_WhenAllStepsDone()
+        {
+            var salon = new Salon(0, 0);
+            int steps = Salon.Customers[0].Steps.Length;
+            bool finished = false;
+            for (int i = 0; i < steps; i++) Assert.IsTrue(salon.BuyNext(1000, out finished));
+            Assert.IsTrue(finished, "son adım müşteriyi bitirmeli");
+            Assert.AreEqual(1, salon.CustomerIndex);
+            Assert.AreEqual(0, salon.CurrentStepIndex);
+            Assert.AreEqual(0, salon.DoneFeatures().Count, "yeni müşteri sıfırdan başlar");
+        }
+
+        [Test]
+        public void Salon_StateRoundTrips_AndClampsWhenAllDone()
+        {
+            var salon = new Salon(3, 7);
+            var copy = new Salon(salon.CompletedSteps, salon.SpentStars);
+            Assert.AreEqual(salon.CustomerIndex, copy.CustomerIndex);
+            Assert.AreEqual(salon.CurrentStepIndex, copy.CurrentStepIndex);
+
+            var done = new Salon(Salon.TotalSteps + 5, 0);
+            Assert.IsTrue(done.AllDone);
+            Assert.IsNull(done.NextStep);
+            bool f;
+            Assert.IsFalse(done.BuyNext(1000, out f));
+            Assert.AreEqual(Salon.Customers[Salon.Customers.Length - 1].Steps.Length, done.DoneFeatures().Count);
+        }
+
+        // ---------------------------------------------------------------- Analitik
+
+        [Test]
+        public void AnalyticsEvent_SerializesToSingleLineJson()
+        {
+            var e = new AnalyticsEvent("level_win").With("level", 3).With("title", "Ruj \"kırmızı\"\nyeni")
+                .With("ratio", 0.5f).With("hard", true).With("none", null);
+            string json = e.ToJson("abc", 1700000000000);
+            Assert.AreEqual("{\"event\":\"level_win\",\"session\":\"abc\",\"ts\":1700000000000,\"level\":3," +
+                "\"title\":\"Ruj \\\"kırmızı\\\"\\nyeni\",\"ratio\":0.5,\"hard\":true,\"none\":null}", json);
+            Assert.IsFalse(json.Contains("\n"));
+            Assert.AreEqual(3, e.Get("level"));
+        }
+
+        [Test]
+        public void AnalyticsEvent_UsesInvariantCulture()
+        {
+            var prev = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+                Assert.IsTrue(new AnalyticsEvent("x").With("v", 1.25).ToJson("s", 1).Contains("\"v\":1.25"));
+            }
+            finally { System.Threading.Thread.CurrentThread.CurrentCulture = prev; }
+        }
 }
 }
